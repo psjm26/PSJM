@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.parroquia.sjm.SjmApplicationTests" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-08-09T15:52:13.686Z" hostname="DESKTOP-ATOA7B3" time="5.204">
+  <properties/>
+  <testcase name="contextLoads()" classname="com.parroquia.sjm.SjmApplicationTests" time="1.599"/>
+  <system-out><![CDATA[10:52:13.882 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.parroquia.sjm.SjmApplicationTests]: SjmApplicationTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+10:52:14.035 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.parroquia.sjm.SjmApplication for test class com.parroquia.sjm.SjmApplicationTests
+2026-08-09 10:52:14 - Starting SjmApplicationTests using Java 17.0.12 with PID 25392 (started by Martin Cajo in C:\Users\Martin Cajo\Desktop\Backend PSJM\sjm)
+2026-08-09 10:52:14 - Running with Spring Boot v3.4.2, Spring v6.2.2
+2026-08-09 10:52:14 - No active profile set, falling back to 1 default profile: "default"
+2026-08-09 10:52:17 - KeepAlive: Enviando ping de salud para evitar suspensión...
+2026-08-09 10:52:17 - Started SjmApplicationTests in 2.994 seconds (process running for 4.755)
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
