@@ -76,6 +76,43 @@ public class MisaParticularService {
                 .bodyToMono(Void.class);
     }
 
+    public Mono<Map<String, Object>> actualizarMisaParticularPorIdMisa(String idMisa, Map<String, Object> cambios) {
+        return supabaseWebClient.patch()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/misas_particulares")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .build())
+                .bodyValue(cambios)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al actualizar misa particular por idMisa {}: {}", idMisa, errorBody);
+                                return Mono.error(new RuntimeException("Error al actualizar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Misa particular actualizada"));
+    }
+
+    public Mono<Map<String, Object>> eliminarMisaParticularPorIdMisa(String idMisa) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/misas_particulares")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .build())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al eliminar misa particular por idMisa {}: {}", idMisa, errorBody);
+                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Misa particular eliminada"));
+    }
+
     public Flux<MisaParticularDTO> consultarMisasParticularesRango(String fechaInicio, String fechaFin) {
         return supabaseWebClient.get()
                 .uri(uriBuilder -> uriBuilder
@@ -109,6 +146,14 @@ public class MisaParticularService {
             }
 
             try (XWPFDocument document = new XWPFDocument()) {
+                // Configurar hoja A4 (11906 x 16838 twips)
+                var sectPr = document.getDocument().getBody().addNewSectPr();
+                sectPr.addNewPgSz().setW(BigInteger.valueOf(11906));
+                sectPr.addNewPgSz().setH(BigInteger.valueOf(16838));
+                sectPr.addNewPgMar().setTop(BigInteger.valueOf(460));
+                sectPr.addNewPgMar().setBottom(BigInteger.valueOf(460));
+                sectPr.addNewPgMar().setLeft(BigInteger.valueOf(900));
+                sectPr.addNewPgMar().setRight(BigInteger.valueOf(900));
                 LocalDate fechaObj = misas.get(0).fechaMisa();
                 String diaSemana = fechaObj.getDayOfWeek().getDisplayName(TextStyle.FULL, new Locale("es", "ES"));
                 diaSemana = diaSemana.substring(0, 1).toUpperCase() + diaSemana.substring(1);
@@ -120,10 +165,11 @@ public class MisaParticularService {
                 headerPara.setBorderBottom(Borders.DOUBLE);
                 
                 XWPFRun headerRun = headerPara.createRun();
-                headerRun.setText(encabezadoTexto);
+                headerRun.setText("MISA PARTICULAR ".concat(encabezadoTexto.toUpperCase()));
                 headerRun.setBold(true);
-                headerRun.setFontSize(20);
+                headerRun.setFontSize(12);
                 headerRun.setFontFamily("Arial");
+                headerRun.setColor("FF0000");
 
                 for (MisaParticularDTO misa : misas) {
                     XWPFTable table = document.createTable(1, 1);
@@ -139,9 +185,9 @@ public class MisaParticularService {
                     XWPFParagraph p1 = cell.getParagraphs().get(0);
                     p1.setSpacingBefore(100);
                     XWPFRun r1 = p1.createRun();
-                    r1.setText("Hora: " + misa.horaMisa().format(timeFormatter));
+                    r1.setText(misa.horaMisa().format(timeFormatter));
                     r1.setBold(true);
-                    r1.setFontSize(13);
+                    r1.setFontSize(12);
                     r1.setFontFamily("Arial");
                     r1.addBreak();
 
@@ -155,7 +201,7 @@ public class MisaParticularService {
                     XWPFRun rOfrece = p2.createRun();
                     rOfrece.setText("Ofrece: " + misa.ofrece());
                     rOfrece.setItalic(true);
-                    rOfrece.setFontSize(11);
+                    rOfrece.setFontSize(12);
                     rOfrece.setFontFamily("Arial");
 
                     XWPFParagraph p3 = cell.addParagraph();

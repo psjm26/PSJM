@@ -50,8 +50,6 @@ public class HorarioService {
                 .uri(uri)
                 .retrieve()
                 .bodyToFlux(HorarioDTO.class)
-                .retryWhen(Retry.backoff(2, Duration.ofMillis(500))
-                        .filter(throwable -> throwable instanceof IOException || throwable instanceof WebClientRequestException))
                 .collectList()
                 .flatMapMany(list -> {
                     Map<LocalDate, java.util.List<HorarioDTO>> grouped = list.stream()
@@ -85,12 +83,13 @@ public class HorarioService {
                     return Flux.fromIterable(result);
                 })
                 .onErrorResume(throwable -> {
-                    log.error("Error al consultar horarios en Supabase: {}", throwable.toString());
+                    // Solo mensaje corto; el detalle se muestra vía RequestLoggingFilter
+                    log.error("Error al consultar horarios en Supabase: {}", throwable.getMessage());
                     return Flux.error(new RuntimeException("Error al consultar servicio externo"));
                 });
     }
 
-    public Mono<Void> guardarEvento(Map<String, Object> nuevoEvento) {
+    public Mono<Map<String, Object>> guardarEvento(Map<String, Object> nuevoEvento) {
         return supabaseWebClient.post()
                 .uri("/rest/v1/horario")
                 .bodyValue(nuevoEvento)
@@ -102,10 +101,29 @@ public class HorarioService {
                                 return Mono.error(new RuntimeException("Error al guardar en Supabase"));
                             })
                 )
-                .bodyToMono(Void.class);
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Evento guardado correctamente"));
     }
 
-    public Mono<Void> actualizarEvento(Long id, Map<String, Object> cambios) {
+    public Mono<Map<String, Object>> eliminarEventoPorIdMisa(String idMisa) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/horario")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .build())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al eliminar horario por idMisa {}: {}", idMisa, errorBody);
+                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Horario eliminado"));
+    }
+
+    public Mono<Map<String, Object>> actualizarEvento(Long id, Map<String, Object> cambios) {
         return supabaseWebClient.patch()
                 .uri(uriBuilder -> uriBuilder
                         .path("/rest/v1/horario")
@@ -120,6 +138,7 @@ public class HorarioService {
                                 return Mono.error(new RuntimeException("Error al actualizar en Supabase"));
                             })
                 )
-                .bodyToMono(Void.class);
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Evento actualizado correctamente"));
     }
 }

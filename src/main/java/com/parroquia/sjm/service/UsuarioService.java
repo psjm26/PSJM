@@ -1,18 +1,217 @@
 package com.parroquia.sjm.service;
 
 import com.parroquia.sjm.model.dto.UsuarioDTO;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.Map;
+import java.util.UUID;
+
 @Service
 public class UsuarioService {
+    private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
+    private final WebClient supabaseWebClient;
+    private final PasswordEncoder passwordEncoder;
 
-
-    public Flux<UsuarioDTO> obtenerTodosLosUsuarios() {
-        // TODO: Reemplazar con llamada a Supabase
-        return Flux.empty();
+    public UsuarioService(WebClient supabaseWebClient, PasswordEncoder passwordEncoder) {
+        this.supabaseWebClient = supabaseWebClient;
+        this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * Obtiene todos los usuarios
+     */
+    public Flux<UsuarioDTO> obtenerTodosLosUsuarios() {
+        return supabaseWebClient.get()
+                .uri("/rest/v1/usuarios?select=*")
+                .retrieve()
+                .bodyToFlux(UsuarioDTO.class)
+                .onErrorResume(error -> {
+                    log.error("Error al obtener usuarios: {}", error.getMessage());
+                    return Flux.empty();
+                });
+    }
+
+    /**
+     * Realiza login de usuario
+     */
+    public Mono<Map<String, Object>> login(String usuario, String clave) {
+        return supabaseWebClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/usuarios")
+                        .queryParam("usuario", "eq." + usuario)
+                        .build())
+                .retrieve()
+                .bodyToFlux(Map.class)
+                .collectList()
+                .flatMap(usuarios -> {
+                    if (usuarios.isEmpty()) {
+                        log.warn("Intento de login con usuario inexistente: {}", usuario);
+                        Map<String, Object> errorResult = new java.util.HashMap<>();
+                        errorResult.put("ok", false);
+                        errorResult.put("message", "Usuario o contraseña incorrectos");
+                        return Mono.just(errorResult);
+                    }
+
+                    Map<String, Object> usuarioData = usuarios.get(0);
+                    String claveHash = (String) usuarioData.get("clave");
+
+                    // Verificar contraseña
+                    if (!passwordEncoder.matches(clave, claveHash)) {
+                        log.warn("Contraseña incorrecta para usuario: {}", usuario);
+                        Map<String, Object> errorResult = new java.util.HashMap<>();
+                        errorResult.put("ok", false);
+                        errorResult.put("message", "Usuario o contraseña incorrectos");
+                        return Mono.just(errorResult);
+                    }
+
+                    // Verificar si está activo
+                    Boolean activo = (Boolean) usuarioData.get("activo");
+                    if (activo != null && !activo) {
+                        log.warn("Intento de login con usuario inactivo: {}", usuario);
+                        Map<String, Object> errorResult = new java.util.HashMap<>();
+                        errorResult.put("ok", false);
+                        errorResult.put("message", "Usuario inactivo");
+                        return Mono.just(errorResult);
+                    }
+
+                    // Login exitoso
+                    Map<String, Object> usuarioInfo = new java.util.HashMap<>();
+                    usuarioInfo.put("id", usuarioData.getOrDefault("id", ""));
+                    usuarioInfo.put("usuario", usuario);
+                    usuarioInfo.put("nombres", usuarioData.getOrDefault("nombres", ""));
+                    usuarioInfo.put("apellidos", usuarioData.getOrDefault("apellidos", ""));
+                    usuarioInfo.put("cargo", usuarioData.getOrDefault("cargo", ""));
+                    usuarioInfo.put("telefono", usuarioData.getOrDefault("telefono", ""));
+                    usuarioInfo.put("activo", true);
+
+                    Map<String, Object> resultado = new java.util.HashMap<>();
+                    resultado.put("ok", true);
+                    resultado.put("message", "Login exitoso");
+                    resultado.put("usuario", usuarioInfo);
+                    resultado.put("token", generarToken(usuario));
+
+                    log.info("Login exitoso para usuario: {}", usuario);
+                    return Mono.just(resultado);
+                })
+                .onErrorResume(error -> {
+                    log.error("Error al realizar login: {}", error.getMessage());
+                    Map<String, Object> errorResult = new java.util.HashMap<>();
+                    errorResult.put("ok", false);
+                    errorResult.put("message", "Error al conectar con la base de datos");
+                    return Mono.just(errorResult);
+                });
+    }
+
+    /**
+     * Registra un nuevo usuario
+     */
+    public Mono<Map<String, Object>> registrarUsuario(Map<String, Object> nuevoUsuario) {
+        String usuario = (String) nuevoUsuario.get("usuario");
+        String clave = (String) nuevoUsuario.get("clave");
+        String nombres = (String) nuevoUsuario.get("nombres");
+        String apellidos = (String) nuevoUsuario.get("apellidos");
+        String cargo = (String) nuevoUsuario.get("cargo");
+        String telefono = (String) nuevoUsuario.getOrDefault("telefono", "");
+
+        // Validaciones
+        if (usuario == null || usuario.trim().isEmpty() ||
+            clave == null || clave.length() < 6 ||
+            nombres == null || nombres.trim().isEmpty() ||
+            apellidos == null || apellidos.trim().isEmpty() ||
+            cargo == null || cargo.trim().isEmpty()) {
+            return Mono.just(Map.of(
+                    "ok", false,
+                    "message", "Datos incompletos o inválidos"
+            ));
+        }
+
+        // Validar que cargo sea válido
+        if (!esCargoValido(cargo)) {
+            return Mono.just(Map.of(
+                    "ok", false,
+                    "message", "Cargo no válido"
+            ));
+        }
+
+        // Encriptar contraseña
+        String claveEncriptada = passwordEncoder.encode(clave);
+
+        // Preparar datos para Supabase
+        Map<String, Object> usuarioSupabase = Map.of(
+                "usuario", usuario,
+                "clave", claveEncriptada,
+                "nombres", nombres,
+                "apellidos", apellidos,
+                "cargo", cargo,
+                "telefono", telefono,
+                "activo", true
+        );
+
+        return supabaseWebClient.post()
+                .uri("/rest/v1/usuarios")
+                .bodyValue(usuarioSupabase)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                if (errorBody.contains("duplicate key")) {
+                                    return Mono.error(new RuntimeException("El usuario ya existe"));
+                                }
+                                return Mono.error(new RuntimeException("Error al guardar usuario: " + errorBody));
+                            })
+                )
+                .bodyToMono(String.class)
+                .defaultIfEmpty("")
+                .flatMap(response -> {
+                    log.info("Usuario registrado exitosamente: {}", usuario);
+                    Map<String, Object> resultado = new java.util.HashMap<>();
+                    resultado.put("ok", true);
+                    resultado.put("message", "Usuario registrado exitosamente");
+                    Map<String, Object> usuarioInfo = Map.of(
+                            "usuario", usuario,
+                            "nombres", nombres,
+                            "apellidos", apellidos,
+                            "cargo", cargo,
+                            "telefono", telefono,
+                            "activo", true
+                    );
+                    resultado.put("usuario", usuarioInfo);
+                    resultado.put("token", generarToken(usuario));
+                    return Mono.just(resultado);
+                })
+                .onErrorResume(error -> {
+                    log.error("Error al registrar usuario: {}", error.getMessage());
+                    Map<String, Object> errorResult = new java.util.HashMap<>();
+                    errorResult.put("ok", false);
+                    errorResult.put("message", error.getMessage());
+                    return Mono.just(errorResult);
+                });
+    }
+
+    /**
+     * Valida que el cargo sea uno de los permitidos
+     */
+    private boolean esCargoValido(String cargo) {
+        return cargo.equals("Párroco") ||
+               cargo.equals("Administrador Parroquial") ||
+               cargo.equals("Administrador") ||
+               cargo.equals("Vicario") ||
+               cargo.equals("Sacristán") ||
+               cargo.equals("Secretaria");
+    }
+
+    /**
+     * Genera un token simple (en producción usar JWT)
+     */
+    private String generarToken(String usuario) {
+        return UUID.randomUUID().toString();
+    }
 }
 

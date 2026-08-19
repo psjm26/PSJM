@@ -22,14 +22,14 @@ public class DocumentoService {
      * al archivo .docx dentro de src/main/resources/templates/manuales/
      */
     private static final Map<String, String> DOCUMENTOS = Map.ofEntries(
-        Map.entry("guia-instalacion-windows", "manuales/Guia_Instalacion_Windows.docx"),
-        Map.entry("guia-instalacion-android", "manuales/Guia_Instalacion_Android.docx"),
-        Map.entry("guia-instalacion-ios", "manuales/Guia_Instalacion_iOS.docx"),
-        Map.entry("manual-agenda", "manuales/Manual_Agenda_Parroquial.docx"),
-        Map.entry("manual-misas", "manuales/Manual_Gestion_Misas.docx"),
-        Map.entry("manual-bautizo", "manuales/Manual_Bautizo.docx"),
-        Map.entry("manual-confirmacion", "manuales/Manual_Confirmacion.docx"),
-        Map.entry("manual-matrimonio", "manuales/Manual_Matrimonio.docx")
+            Map.entry("guia-instalacion-windows", "manuales/Guia_Instalacion_Windows.docx"),
+            Map.entry("guia-instalacion-android", "manuales/Guia_Instalacion_Android.docx"),
+            Map.entry("guia-instalacion-ios", "manuales/Guia_Instalacion_iOS.docx"),
+            Map.entry("manual-agenda", "manuales/Manual_Agenda_Parroquial.docx"),
+            Map.entry("manual-misas", "manuales/Manual_Gestion_Misas.docx"),
+            Map.entry("manual-bautizo", "manuales/Manual_Bautizo.docx"),
+            Map.entry("manual-confirmacion", "manuales/Manual_Confirmacion.docx"),
+            Map.entry("manual-matrimonio", "manuales/Manual_Matrimonio.docx")
     );
 
     /**
@@ -38,16 +38,21 @@ public class DocumentoService {
      * al archivo .rar dentro de src/main/resources/templates/instaladores/
      */
     private static final Map<String, String> INSTALADORES = Map.ofEntries(
-        Map.entry("instalador-windows", "instaladores/Instalador_windows.rar"),
-        Map.entry("instalador-android", "instaladores/Instalador_android.rar"),
-        Map.entry("instalador-ios", "instaladores/Instalador_IOS.rar")
+            Map.entry("instalador-windows-parte1", "instaladores/Instalador_windows_parte1.rar"),
+            Map.entry("instalador-windows-parte2", "instaladores/Instalador_windows_parte2.rar"),
+            Map.entry("instalador-windows-parte3", "instaladores/Instalador_windows_parte3.rar"),
+            Map.entry("instalador-windows-parte4", "instaladores/Instalador_windows_parte5.rar"),
+            Map.entry("instalador-windows-parte5", "instaladores/Instalador_windows_parte5.rar"),
+            Map.entry("instalador-android", "instaladores/Instalador_android.rar"),
+            Map.entry("instalador-ios", "instaladores/Instalador_IOS.rar")
     );
 
-    public record DocumentoReporte(byte[] contenido, String nombreArchivo) {}
+    public record DocumentoReporte(byte[] contenido, String nombreArchivo) {
+    }
 
     /**
      * Obtiene el contenido de un documento .docx por su nombre público.
-     * 
+     *
      * @param nombre Clave del documento (ej: "guia-instalacion-windows")
      * @return Mono con el contenido del archivo y su nombre real
      */
@@ -61,7 +66,7 @@ public class DocumentoService {
 
     /**
      * Obtiene el contenido de un instalador .rar por su nombre público.
-     * 
+     *
      * @param nombre Clave del instalador (ej: "instalador-windows")
      * @return Mono con el contenido del archivo y su nombre real
      */

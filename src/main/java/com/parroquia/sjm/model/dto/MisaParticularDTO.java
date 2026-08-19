@@ -18,6 +18,8 @@ public record MisaParticularDTO(
     String intencion,
     String ofrece,
     BigDecimal ofrenda,
+    @JsonProperty("numRecibo")
+    String numRecibo,
     Boolean pagado,
     String anotaciones,
     String celebrante,
@@ -33,6 +35,6 @@ public record MisaParticularDTO(
     // Constructor compacto que preserva el tipoMisa real de la BD
     public MisaParticularDTO withTipoMisa() {
         String tipo = (this.tipoMisa != null && !this.tipoMisa.isBlank()) ? this.tipoMisa : "Misa Particular";
-        return new MisaParticularDTO(id, fechaMisa, horaMisa, intencion, ofrece, ofrenda, pagado, anotaciones, celebrante, idMisa, createdAt, updatedAt, tipo);
+        return new MisaParticularDTO(id, fechaMisa, horaMisa, intencion, ofrece, ofrenda, numRecibo, pagado, anotaciones, celebrante, idMisa, createdAt, updatedAt, tipo);
     }
 }

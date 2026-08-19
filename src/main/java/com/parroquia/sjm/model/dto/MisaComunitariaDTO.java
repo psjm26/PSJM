@@ -24,6 +24,8 @@ public record MisaComunitariaDTO(
     @JsonProperty("intencionDifuntos")
     String intencionDifuntos,
     BigDecimal ofrenda,
+    @JsonProperty("numRecibo")
+    String numRecibo,
     Boolean pagado,
     String anotaciones,
     String celebrante,

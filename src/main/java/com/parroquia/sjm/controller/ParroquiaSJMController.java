@@ -20,7 +20,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/psjm")
-@CrossOrigin(origins = "*")
 public class ParroquiaSJMController {
 
     private final MisaParticularService misaParticularService;
@@ -29,6 +28,9 @@ public class ParroquiaSJMController {
     private final HorarioService horarioService;
     private final UsuarioService usuarioService;
     private final DocumentoService documentoService;
+    private final ReporteService reporteService;
+    private final SacramentoService sacramentoService;
+    private final ConsultaService consultaService;
 
     private static final String MS_WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -37,18 +39,47 @@ public class ParroquiaSJMController {
                                   BautizosService bautizosService, 
                                   HorarioService horarioService, 
                                   UsuarioService usuarioService,
-                                  DocumentoService documentoService) {
+                                  DocumentoService documentoService,
+                                  ReporteService reporteService,
+                                  SacramentoService sacramentoService,
+                                  ConsultaService consultaService) {
         this.misaParticularService = misaParticularService;
         this.misaComunitariaService = misaComunitariaService;
         this.bautizosService = bautizosService;
         this.horarioService = horarioService;
         this.usuarioService = usuarioService;
         this.documentoService = documentoService;
+        this.reporteService = reporteService;
+        this.sacramentoService = sacramentoService;
+        this.consultaService = consultaService;
     }
 
     @GetMapping("/health")
     public Mono<String> healthCheck() {
         return Mono.just("OK");
+    }
+
+    // ── AUTENTICACIÓN ──
+
+    /**
+     * Login de usuario
+     * Body: { "usuario": "...", "clave": "..." }
+     */
+    @PostMapping("/usuarios/login")
+    public Mono<Map<String, Object>> login(@RequestBody Map<String, Object> credentials) {
+        String usuario = (String) credentials.get("usuario");
+        String clave = (String) credentials.get("clave");
+        return usuarioService.login(usuario, clave);
+    }
+
+    /**
+     * Registrar nuevo usuario
+     * Body: { "usuario": "...", "clave": "...", "nombres": "...", "apellidos": "...", "cargo": "..." }
+     */
+    @PostMapping("/usuarios/registrar")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<Map<String, Object>> registrarUsuario(@RequestBody Map<String, Object> nuevoUsuario) {
+        return usuarioService.registrarUsuario(nuevoUsuario);
     }
 
     @GetMapping("/consultar/horario")
@@ -60,12 +91,125 @@ public class ParroquiaSJMController {
 
     @PostMapping("/guardar/evento")
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<Void> guardarEvento(@RequestBody Map<String, Object> evento) {
+    public Mono<Map<String, Object>> guardarEvento(@RequestBody Map<String, Object> evento) {
         return horarioService.guardarEvento(evento);
     }
 
+    // ── Escrituras críticas multi-tabla (migradas desde Angular) ──
+
+    /** Guarda una misa particular + horario (con idMisa compartido) */
+    @PostMapping("/guardar/misaparticular")
+    public Mono<Map<String, Object>> guardarMisaParticularCompleta(@RequestBody Map<String, Object> body) {
+        return misaParticularService.guardarMisaParticular((Map<String, Object>) body.get("misa"))
+                .thenReturn(Map.of("ok", true, "message", "Misa particular guardada"));
+    }
+
+    /** Guarda una misa comunitaria (1 o mas recibos) + horario (con idMisa compartido) */
+    @PostMapping("/guardar/misacomunitaria")
+    public Mono<Map<String, Object>> guardarMisaComunitariaCompleta(@RequestBody Map<String, Object> body) {
+        Object misaObj = body.get("misa");
+        if (misaObj instanceof java.util.List) {
+            @SuppressWarnings("unchecked")
+            java.util.List<Map<String, Object>> lista = (java.util.List<Map<String, Object>>) misaObj;
+            return misaComunitariaService.guardarMisasComunitarias(lista)
+                    .thenReturn(Map.of("ok", true, "message", "Misa comunitaria guardada"));
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, Object> misa = (Map<String, Object>) misaObj;
+        return misaComunitariaService.guardarMisaComunitaria(misa)
+                .thenReturn(Map.of("ok", true, "message", "Misa comunitaria guardada"));
+    }
+
+    /** Elimina horario + misas_particulares/misas_comunitarias por idMisa */
+    @DeleteMapping("/eliminar/misa")
+    public Mono<Map<String, Object>> eliminarMisaPorIdMisa(@RequestParam String idMisa, @RequestParam(defaultValue = "particular") String tipo) {
+        Mono<Map<String, Object>> h = horarioService.eliminarEventoPorIdMisa(idMisa);
+        Mono<Map<String, Object>> m = "comunitaria".equals(tipo)
+                ? misaComunitariaService.eliminarMisaComunitariaPorIdMisa(idMisa)
+                : misaParticularService.eliminarMisaParticularPorIdMisa(idMisa);
+        return Mono.zip(h, m).thenReturn(Map.of("ok", true, "message", "Misa eliminada (horario + tabla)"));
+    }
+
+    /** Actualiza misas_particulares por idMisa */
+    @PatchMapping("/actualizar/misaparticular")
+    public Mono<Map<String, Object>> actualizarMisaParticularPorIdMisa(@RequestParam String idMisa, @RequestBody Map<String, Object> cambios) {
+        return misaParticularService.actualizarMisaParticularPorIdMisa(idMisa, cambios);
+    }
+
+    /** Actualiza misas_comunitarias por idMisa (todos los recibos con ese idMisa) */
+    @PatchMapping("/actualizar/misacomunitaria")
+    public Mono<Map<String, Object>> actualizarMisaComunitariaPorIdMisa(@RequestParam String idMisa, @RequestBody Map<String, Object> cambios) {
+        return misaComunitariaService.actualizarMisaComunitariaPorIdMisa(idMisa, cambios);
+    }
+
+    /** Elimina un recibo especifico por idMisa + numRecibo */
+    @DeleteMapping("/eliminar/recibo")
+    public Mono<Map<String, Object>> eliminarReciboComunitario(@RequestParam String idMisa, @RequestParam String numRecibo) {
+        return misaComunitariaService.eliminarReciboComunitario(idMisa, numRecibo);
+    }
+
+    /** Actualiza un recibo especifico de misa comunitaria por su ID propio */
+    @PatchMapping("/actualizar/recibo")
+    public Mono<Map<String, Object>> actualizarReciboComunitario(@RequestParam Long id, @RequestBody Map<String, Object> cambios) {
+        return misaComunitariaService.actualizarReciboComunitario(id, cambios);
+    }
+
+    // ── Lecturas genéricas (migradas del frontend directo) ──
+
+    @GetMapping("/consultar/tabla")
+    public Mono<java.util.List<Map<String, Object>>> consultarTabla(
+            @RequestParam String tabla,
+            @RequestParam(required = false) Map<String, String> filtros,
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) Integer offset,
+            @RequestParam(required = false) String order) {
+        return consultaService.consultar(tabla, filtros, limit, offset, order);
+    }
+
+    @GetMapping("/consultar/tabla/count")
+    public Mono<Long> contarTabla(
+            @RequestParam String tabla,
+            @RequestParam(required = false) Map<String, String> filtros) {
+        return consultaService.contar(tabla, filtros);
+    }
+
+    // ── Consulta de recibo por numero (Misa Particular o Comunitaria) ──
+
+    @GetMapping("/consultar/recibo")
+    public Mono<Map<String, Object>> consultarRecibo(@RequestParam String numRecibo) {
+        Map<String, String> filtros = Map.of("numRecibo", "eq." + numRecibo);
+        Mono<java.util.List<Map<String, Object>>> particular = consultaService.consultar("misas_particulares", filtros, 1, 0, null);
+        Mono<java.util.List<Map<String, Object>>> comunitaria = consultaService.consultar("misas_comunitarias", filtros, 1, 0, null);
+        return Mono.zip(particular, comunitaria).map(tuple -> {
+            Map<String, Object> res = new java.util.HashMap<>();
+            if (tuple.getT1() != null && !tuple.getT1().isEmpty()) {
+                res.put("tipo", "Misa Particular");
+                res.put("recibo", tuple.getT1().get(0));
+            } else if (tuple.getT2() != null && !tuple.getT2().isEmpty()) {
+                res.put("tipo", "Misa Comunitaria");
+                res.put("recibo", tuple.getT2().get(0));
+            } else {
+                res.put("tipo", "NO_ENCONTRADO");
+                res.put("recibo", null);
+            }
+            return res;
+        });
+    }
+
+    // ── Sacramentos: Bautizos, Confirmaciones, Matrimonios (migrados del frontend directo) ──
+
+    @PostMapping("/guardar/sacramento")
+    public Mono<Map<String, Object>> guardarSacramento(@RequestParam String tabla, @RequestBody Map<String, Object> body) {
+        return sacramentoService.insertar(tabla, body);
+    }
+
+    @PatchMapping("/actualizar/sacramento")
+    public Mono<Map<String, Object>> actualizarSacramento(@RequestParam String tabla, @RequestParam Long id, @RequestBody Map<String, Object> body) {
+        return sacramentoService.actualizar(tabla, id, body);
+    }
+
     @PatchMapping("/actualizar/evento")
-    public Mono<Void> actualizarEvento(@RequestParam Long id, @RequestBody Map<String, Object> cambios) {
+    public Mono<Map<String, Object>> actualizarEvento(@RequestParam Long id, @RequestBody Map<String, Object> cambios) {
         return horarioService.actualizarEvento(id, cambios);
     }
 
@@ -155,6 +299,24 @@ public class ParroquiaSJMController {
                 .map(bytes -> ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Misa_Comunitaria_" + fecha + "_" + horaCorta + ".docx")
                         .contentType(MediaType.parseMediaType(MS_WORD_TYPE))
+                        .body(bytes));
+    }
+
+    @GetMapping("/reporte/ingresos")
+    public Mono<ResponseEntity<byte[]>> exportarReporteIngresos(@RequestParam String fecha) {
+        return reporteService.generarReporteIngresos(fecha)
+                .map(bytes -> ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Reporte_Ingresos_" + fecha + ".xlsx")
+                        .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                        .body(bytes));
+    }
+
+    @GetMapping("/reporte/ingresos/mensual")
+    public Mono<ResponseEntity<byte[]>> exportarReporteIngresosMensual(@RequestParam String mes) {
+        return reporteService.generarReporteIngresosMensual(mes)
+                .map(bytes -> ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=Reporte_Ingresos_" + mes + ".xlsx")
+                        .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                         .body(bytes));
     }
 

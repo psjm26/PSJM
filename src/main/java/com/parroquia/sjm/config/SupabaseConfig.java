@@ -24,6 +24,15 @@ public class SupabaseConfig {
 
     @Bean
     public WebClient supabaseWebClient(WebClient.Builder builder) {
+        // Validación de la URL: si la variable de entorno SUPABASE_URL es inválida
+        // (no empieza con http), se usa el valor por defecto para evitar
+        // errores de resolución DNS como "Failed to resolve 'sb_publishable...'".
+        String urlFinal = supabaseUrl;
+        if (supabaseUrl == null || !supabaseUrl.startsWith("http")) {
+            urlFinal = "https://vlgcxbndrffbrhwzczkw.supabase.co";
+            System.err.println("[SupabaseConfig] SUPABASE_URL inválido (" + supabaseUrl + "). Usando default: " + urlFinal);
+        }
+
         // Configure a small connection pool and sensible timeouts to avoid resource exhaustion
         ConnectionProvider provider = ConnectionProvider.builder("supabasePool")
                 .maxConnections(10)
@@ -39,7 +48,7 @@ public class SupabaseConfig {
 
         return builder
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
-                .baseUrl(supabaseUrl)
+                .baseUrl(urlFinal)
                 .defaultHeader("apikey", supabaseKey)
                 .defaultHeader("Authorization", "Bearer " + supabaseKey)
                 .build();

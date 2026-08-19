@@ -115,7 +115,7 @@ public class MisaComunitariaService {
                             intencionSalud.isEmpty() ? null : intencionSalud,
                             intencionAccionGracias.isEmpty() ? null : intencionAccionGracias,
                             intencionDifuntos.isEmpty() ? null : intencionDifuntos,
-                            primera.ofrenda(), primera.pagado(), primera.anotaciones(),
+                            primera.ofrenda(), primera.numRecibo(), primera.pagado(), primera.anotaciones(),
                             primera.celebrante(), primera.idMisa(), primera.createdAt(), primera.updatedAt()
                     );
                 });
@@ -143,6 +143,94 @@ public class MisaComunitariaService {
                 .bodyToMono(Void.class);
     }
 
+    public Mono<Void> guardarMisasComunitarias(java.util.List<Map<String, Object>> datos) {
+        return supabaseWebClient.post()
+                .uri("/rest/v1/misas_comunitarias")
+                .bodyValue(datos).retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class).flatMap(errorBody -> {
+                        log.error("Error de Supabase al guardar misas comunitarias: {}", errorBody);
+                        return Mono.error(new RuntimeException("Error al guardar en Supabase"));
+                    }))
+                .bodyToMono(Void.class);
+    }
+
+    public Mono<Map<String, Object>> actualizarMisaComunitariaPorIdMisa(String idMisa, Map<String, Object> cambios) {
+        return supabaseWebClient.patch()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/misas_comunitarias")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .build())
+                .bodyValue(cambios)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al actualizar misa comunitaria por idMisa {}: {}", idMisa, errorBody);
+                                return Mono.error(new RuntimeException("Error al actualizar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Misa comunitaria actualizada"));
+    }
+
+    public Mono<Map<String, Object>> eliminarMisaComunitariaPorIdMisa(String idMisa) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/misas_comunitarias")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .build())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al eliminar misa comunitaria por idMisa {}: {}", idMisa, errorBody);
+                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Misa comunitaria eliminada"));
+    }
+
+    public Mono<Map<String, Object>> eliminarReciboComunitario(String idMisa, String numRecibo) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/misas_comunitarias")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .queryParam("numRecibo", "eq." + numRecibo)
+                        .build())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al eliminar recibo comunitaria (idMisa={}, numRecibo={}): {}", idMisa, numRecibo, errorBody);
+                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Recibo de misa comunitaria eliminado"));
+    }
+
+    /** Actualiza un recibo especifico de misa comunitaria por su ID propio */
+    public Mono<Map<String, Object>> actualizarReciboComunitario(Long id, Map<String, Object> cambios) {
+        return supabaseWebClient.patch()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/misas_comunitarias")
+                        .queryParam("id", "eq." + id)
+                        .build())
+                .bodyValue(cambios)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al actualizar recibo comunitaria id={}: {}", id, errorBody);
+                                return Mono.error(new RuntimeException("Error al actualizar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Recibo de misa comunitaria actualizado"));
+    }
+
     public Mono<byte[]> exportarMisaComunitaria(String fecha, String hora) {
         return supabaseWebClient.get()
                 .uri(uriBuilder -> {
@@ -167,6 +255,9 @@ public class MisaComunitariaService {
         return Mono.fromCallable(() -> {
             try (XWPFDocument document = new XWPFDocument()) {
                 CTSectPr sectPr = document.getDocument().getBody().addNewSectPr();
+                // Configurar hoja A4 (11906 x 16838 twips)
+                sectPr.addNewPgSz().setW(BigInteger.valueOf(11906));
+                sectPr.addNewPgSz().setH(BigInteger.valueOf(16838));
                 CTPageMar pageMar = sectPr.addNewPgMar();
                 pageMar.setTop(BigInteger.valueOf(460));
                 pageMar.setBottom(BigInteger.valueOf(460));
@@ -176,24 +267,32 @@ public class MisaComunitariaService {
                 LocalDate date = LocalDate.parse(fechaStr);
                 LocalTime time = LocalTime.parse(horaStr);
                 String diaSemana = date.getDayOfWeek().getDisplayName(TextStyle.FULL, new Locale("es", "ES")).toUpperCase();
-                String tituloTexto = String.format("%s %02d - %s", diaSemana, date.getDayOfMonth(),
-                        time.format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)).toUpperCase());
-
+                String tituloTexto = String.format("%s %02d", diaSemana, date.getDayOfMonth());
+                String tituloHora = time.format(DateTimeFormatter.ofPattern("hh:mm a", Locale.ENGLISH)).toUpperCase();
                 XWPFParagraph titlePara = document.createParagraph();
                 titlePara.setAlignment(ParagraphAlignment.CENTER);
                 XWPFRun titleRun = titlePara.createRun();
-                titleRun.setText(tituloTexto);
+                titleRun.setText("MISA COMUNITARIA ".concat(tituloTexto.toUpperCase()));
                 titleRun.setBold(true);
-                titleRun.setFontSize(18);
+                titleRun.setFontSize(12);
                 titleRun.setFontFamily("Arial");
                 titlePara.setSpacingAfter(400);
+
+                XWPFParagraph titleParaHora = document.createParagraph();
+                titleParaHora.setAlignment(ParagraphAlignment.CENTER);
+                XWPFRun titleRunHora = titleParaHora.createRun();
+                titleRunHora.setText(tituloHora.toUpperCase());
+                titleRunHora.setBold(true);
+                titleRunHora.setFontSize(12);
+                titleRunHora.setFontFamily("Arial");
+                titleParaHora.setSpacingAfter(400);
 
                 for (String cat : CATEGORIAS_ORDENADAS) {
                     XWPFParagraph catPara = document.createParagraph();
                     XWPFRun catRun = catPara.createRun();
                     catRun.setText(cat);
                     catRun.setBold(true);
-                    catRun.setFontSize(14);
+                    catRun.setFontSize(12);
                     catRun.setFontFamily("Arial");
 
                     String prefijo;
