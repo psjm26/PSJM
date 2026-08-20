@@ -41,6 +41,9 @@ public class WebSecurityConfig {
                 "http://localhost:4200",
                 "http://localhost:3000",
                 "http://127.0.0.1:*",
+                "https://localhost",
+                "http://localhost",
+                "capacitor://localhost",
                 "https://*.onrender.com"
         ));
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
