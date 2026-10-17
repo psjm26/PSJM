@@ -11,6 +11,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 
 @Service
@@ -18,10 +19,12 @@ public class UsuarioService {
     private static final Logger log = LoggerFactory.getLogger(UsuarioService.class);
     private final WebClient supabaseWebClient;
     private final PasswordEncoder passwordEncoder;
+    private final TokenService tokenService;
 
-    public UsuarioService(WebClient supabaseWebClient, PasswordEncoder passwordEncoder) {
+    public UsuarioService(WebClient supabaseWebClient, PasswordEncoder passwordEncoder, TokenService tokenService) {
         this.supabaseWebClient = supabaseWebClient;
         this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
     }
 
     /**
@@ -37,6 +40,37 @@ public class UsuarioService {
                     return Flux.empty();
                 });
     }
+
+            public Flux<Map<String, Object>> obtenerSacerdotesActivos() {
+            return supabaseWebClient.get()
+                .uri(uriBuilder -> uriBuilder
+                    .path("/rest/v1/usuarios")
+                    .queryParam("select", "nombres,apellidos,cargo,activo")
+                    .queryParam("activo", "eq.true")
+                    .build())
+                .retrieve()
+                .bodyToFlux(Map.class)
+                .filter(row -> {
+                    String cargo = String.valueOf(row.getOrDefault("cargo", ""))
+                        .replace("á", "a")
+                        .replace("é", "e")
+                        .replace("í", "i")
+                        .replace("ó", "o")
+                        .replace("ú", "u")
+                        .toLowerCase(java.util.Locale.ROOT)
+                        .trim();
+                    return cargo.equals("parroco")
+                        || cargo.equals("administrador parroquial")
+                        || cargo.equals("vicario");
+                })
+                .map(row -> {
+                    Map<String, Object> sacerdote = new HashMap<>();
+                    sacerdote.put("nombres", row.getOrDefault("nombres", ""));
+                    sacerdote.put("apellidos", row.getOrDefault("apellidos", ""));
+                    sacerdote.put("cargo", row.getOrDefault("cargo", ""));
+                    return sacerdote;
+                });
+            }
 
     /**
      * Realiza login de usuario
@@ -95,7 +129,7 @@ public class UsuarioService {
                     resultado.put("ok", true);
                     resultado.put("message", "Login exitoso");
                     resultado.put("usuario", usuarioInfo);
-                    resultado.put("token", generarToken(usuario));
+                    resultado.put("token", tokenService.createToken(usuario, String.valueOf(usuarioInfo.get("cargo"))));
 
                     log.info("Login exitoso para usuario: {}", usuario);
                     return Mono.just(resultado);
@@ -183,7 +217,7 @@ public class UsuarioService {
                             "activo", true
                     );
                     resultado.put("usuario", usuarioInfo);
-                    resultado.put("token", generarToken(usuario));
+                    resultado.put("token", tokenService.createToken(usuario, cargo));
                     return Mono.just(resultado);
                 })
                 .onErrorResume(error -> {
@@ -207,11 +241,5 @@ public class UsuarioService {
                cargo.equals("Secretaria");
     }
 
-    /**
-     * Genera un token simple (en producción usar JWT)
-     */
-    private String generarToken(String usuario) {
-        return UUID.randomUUID().toString();
-    }
 }
 

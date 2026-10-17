@@ -68,4 +68,22 @@ public class SacramentoService {
                 .bodyToMono(Void.class)
                 .thenReturn(Map.of("ok", true, "message", "Registro de " + tabla + " actualizado"));
     }
+
+    public Mono<Map<String, Object>> eliminar(String tabla, Long id) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/" + tabla)
+                        .queryParam("id", "eq." + id)
+                        .build())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al eliminar {} id={}: {}", tabla, id, errorBody);
+                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Registro de " + tabla + " eliminado"));
+    }
 }

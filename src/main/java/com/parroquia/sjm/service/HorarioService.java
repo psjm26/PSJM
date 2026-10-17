@@ -141,4 +141,41 @@ public class HorarioService {
                 .bodyToMono(Void.class)
                 .thenReturn(Map.of("ok", true, "message", "Evento actualizado correctamente"));
     }
+
+    public Mono<Map<String, Object>> eliminarEvento(Long id) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/horario")
+                        .queryParam("id", "eq." + id)
+                        .build())
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al eliminar horario ID {}: {}", id, errorBody);
+                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Evento eliminado correctamente"));
+    }
+
+    public Mono<Map<String, Object>> actualizarEventoPorIdMisa(String idMisa, Map<String, Object> cambios) {
+        return supabaseWebClient.patch()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/rest/v1/horario")
+                        .queryParam("idMisa", "eq." + idMisa)
+                        .build())
+                .bodyValue(cambios)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response ->
+                    response.bodyToMono(String.class)
+                            .flatMap(errorBody -> {
+                                log.error("Error de Supabase al actualizar horario por idMisa {}: {}", idMisa, errorBody);
+                                return Mono.error(new RuntimeException("Error al actualizar en Supabase"));
+                            })
+                )
+                .bodyToMono(Void.class)
+                .thenReturn(Map.of("ok", true, "message", "Horario actualizado por idMisa correctamente"));
+    }
 }

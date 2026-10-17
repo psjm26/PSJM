@@ -31,6 +31,7 @@ public class ParroquiaSJMController {
     private final ReporteService reporteService;
     private final SacramentoService sacramentoService;
     private final ConsultaService consultaService;
+    private final ConfirmacionesService confirmacionesService;
 
     private static final String MS_WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -42,7 +43,8 @@ public class ParroquiaSJMController {
                                   DocumentoService documentoService,
                                   ReporteService reporteService,
                                   SacramentoService sacramentoService,
-                                  ConsultaService consultaService) {
+                                  ConsultaService consultaService,
+                                  ConfirmacionesService confirmacionesService) {
         this.misaParticularService = misaParticularService;
         this.misaComunitariaService = misaComunitariaService;
         this.bautizosService = bautizosService;
@@ -52,6 +54,7 @@ public class ParroquiaSJMController {
         this.reporteService = reporteService;
         this.sacramentoService = sacramentoService;
         this.consultaService = consultaService;
+        this.confirmacionesService = confirmacionesService;
     }
 
     @GetMapping("/health")
@@ -80,6 +83,11 @@ public class ParroquiaSJMController {
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Map<String, Object>> registrarUsuario(@RequestBody Map<String, Object> nuevoUsuario) {
         return usuarioService.registrarUsuario(nuevoUsuario);
+    }
+
+    @GetMapping("/usuarios/sacerdotes")
+    public Flux<Map<String, Object>> consultarSacerdotesActivos() {
+        return usuarioService.obtenerSacerdotesActivos();
     }
 
     @GetMapping("/consultar/horario")
@@ -208,9 +216,24 @@ public class ParroquiaSJMController {
         return sacramentoService.actualizar(tabla, id, body);
     }
 
+    @DeleteMapping("/eliminar/sacramento")
+    public Mono<Map<String, Object>> eliminarSacramento(@RequestParam String tabla, @RequestParam Long id) {
+        return sacramentoService.eliminar(tabla, id);
+    }
+
     @PatchMapping("/actualizar/evento")
     public Mono<Map<String, Object>> actualizarEvento(@RequestParam Long id, @RequestBody Map<String, Object> cambios) {
         return horarioService.actualizarEvento(id, cambios);
+    }
+
+    @PatchMapping("/actualizar/horario/idmisa")
+    public Mono<Map<String, Object>> actualizarHorarioPorIdMisa(@RequestParam String idMisa, @RequestBody Map<String, Object> cambios) {
+        return horarioService.actualizarEventoPorIdMisa(idMisa, cambios);
+    }
+
+    @DeleteMapping("/eliminar/evento")
+    public Mono<Map<String, Object>> eliminarEvento(@RequestParam Long id) {
+        return horarioService.eliminarEvento(id);
     }
 
     @PostMapping("/guardar/bautizo")
@@ -272,6 +295,18 @@ public class ParroquiaSJMController {
         return bautizosService.exportarCertificadoBautizo(id)
                 .map(reporte -> {
                     String nombreArchivo = "Constancia_" + reporte.nombrePersona().replace(" ", "_") + ".docx";
+                    return ResponseEntity.ok()
+                            .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + nombreArchivo)
+                            .contentType(MediaType.parseMediaType(MS_WORD_TYPE))
+                            .body(reporte.contenido());
+                });
+    }
+
+    @GetMapping("/exportar/constancia/confirmacion")
+    public Mono<ResponseEntity<byte[]>> exportarConfirmacion(@RequestParam Long id) {
+        return confirmacionesService.exportarCertificadoConfirmacion(id)
+                .map(reporte -> {
+                    String nombreArchivo = "Constancia_Confirmacion_" + reporte.nombrePersona().replace(" ", "_") + ".docx";
                     return ResponseEntity.ok()
                             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + nombreArchivo)
                             .contentType(MediaType.parseMediaType(MS_WORD_TYPE))

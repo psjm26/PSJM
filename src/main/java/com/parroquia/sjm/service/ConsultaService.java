@@ -78,7 +78,14 @@ public class ConsultaService {
 
     /**
      * Consulta el conteo total de registros (para paginación).
-     * Usa el header Content-Range de Supabase.
+     *
+     * Supabase devuelve el total en DOS lugares:
+     *   1. El header "Content-Range": N
+     *   2. El cuerpo para select=count:  [{"count": N}]
+     *
+     * Usa el header Content-Range como fuente primaria; si no llega o no es
+     * parseable (p.ej. lo elimina un proxy intermedio en Render/Koyeb, o el
+     * cliente web), hace FALLBACK leyendo "count" del cuerpo de la respuesta.
      */
     public Mono<Long> contar(String tabla, Map<String, String> filtros) {
         return supabaseWebClient.get()
@@ -97,17 +104,41 @@ public class ConsultaService {
                 })
                 .header("Prefer", "count=exact")
                 .retrieve()
-                // Supabase devuelve un ARRAY: [{"count": N}] para select=count.
-                // Deserializamos como array para no fallar, y leemos el total del header Content-Range.
+                .onStatus(HttpStatusCode::isError, response ->
+                        response.bodyToMono(String.class)
+                                .flatMap(errorBody -> {
+                                    log.error("Error de Supabase al contar {}: {}", tabla, errorBody);
+                                    return Mono.error(new RuntimeException("Error al contar en Supabase"));
+                                })
+                )
                 .toEntity(Map[].class)
                 .map(resp -> {
+                    // 1) Fuente primaria: header Content-Range  (*/N)
                     String cr = resp.getHeaders().getFirst("Content-Range");
-                    if (cr == null) return 0L;
-                    int slash = cr.lastIndexOf('/');
-                    if (slash < 0) return 0L;
-                    try { return Long.parseLong(cr.substring(slash + 1).trim()); }
-                    catch (NumberFormatException e) { return 0L; }
+                    if (cr != null) {
+                        int slash = cr.lastIndexOf('/');
+                        if (slash >= 0) {
+                            try { return Long.parseLong(cr.substring(slash + 1).trim()); }
+                            catch (NumberFormatException e) { /* seguir con fallback del body */ }
+                        }
+                    }
+                    // 2) Fallback: leer "count" del cuerpo  [{"count": N}]
+                    Long desdeBody = leerCountDelBody(resp.getBody());
+                    if (desdeBody != null) return desdeBody;
+                    return 0L;
                 });
+    }
+
+    /** Extrae el total de "count" de un cuerpo Supabase [{"count": N}], o null si no está disponible. */
+    private Long leerCountDelBody(Map[] body) {
+        if (body == null || body.length == 0) return null;
+        Object c = body[0].get("count");
+        if (c instanceof Number) return ((Number) c).longValue();
+        if (c instanceof String) {
+            try { return Long.parseLong(((String) c).trim()); }
+            catch (NumberFormatException e) { return null; }
+        }
+        return null;
     }
 
     /** Elimina las claves reservadas (tabla, limit, offset, order) del map de filtros */
