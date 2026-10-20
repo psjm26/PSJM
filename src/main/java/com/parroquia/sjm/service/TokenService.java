@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class TokenService {
-    private static final Duration TOKEN_TTL = Duration.ofHours(8);
+    private static final Duration TOKEN_TTL = Duration.ofDays(186);
 
     private final SecretKey signingKey;
 

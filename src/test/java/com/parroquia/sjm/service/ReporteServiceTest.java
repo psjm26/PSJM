@@ -28,17 +28,21 @@ class ReporteServiceTest {
         List<ReporteService.IngresoRow> rows = Arrays.asList(
                 new ReporteService.IngresoRow(
                         OffsetDateTime.of(2026, 8, 9, 8, 0, 0, 0, ZoneOffset.ofHours(-5)),
+                        date,
+                        "R-001",
                         "MISA PARTICULAR",
                         new BigDecimal("50.00")
                 ),
                 new ReporteService.IngresoRow(
                         OffsetDateTime.of(2026, 8, 9, 10, 30, 0, 0, ZoneOffset.ofHours(-5)),
+                        date,
+                        "R-002",
                         "MISA COMUNITARIA",
                         new BigDecimal("20.00")
                 )
         );
 
-        byte[] result = service.generarExcel(date, rows);
+        byte[] result = service.generarExcelUnDia(date, rows);
         assertNotNull(result);
         assertTrue(result.length > 0);
 
@@ -56,29 +60,33 @@ class ReporteServiceTest {
             Row headerRow = sheet.getRow(2);
             assertNotNull(headerRow);
             assertEquals("Dia", headerRow.getCell(0).getStringCellValue());
-            assertEquals("Concepto", headerRow.getCell(1).getStringCellValue());
-            assertEquals("Monto", headerRow.getCell(2).getStringCellValue());
+            assertEquals("Recibo", headerRow.getCell(1).getStringCellValue());
+            assertEquals("Concepto", headerRow.getCell(2).getStringCellValue());
+            assertEquals("Monto", headerRow.getCell(3).getStringCellValue());
 
             // First data row
             Row dataRow1 = sheet.getRow(3);
             assertNotNull(dataRow1);
             assertEquals("09/08/2026", dataRow1.getCell(0).getStringCellValue());
-            assertEquals("MISA PARTICULAR", dataRow1.getCell(1).getStringCellValue());
-            assertEquals(50.00, dataRow1.getCell(2).getNumericCellValue());
+            assertEquals("R-001", dataRow1.getCell(1).getStringCellValue());
+            assertEquals("MISA PARTICULAR", dataRow1.getCell(2).getStringCellValue());
+            assertEquals(50.00, dataRow1.getCell(3).getNumericCellValue());
 
             // Second data row
             Row dataRow2 = sheet.getRow(4);
             assertNotNull(dataRow2);
             assertEquals("09/08/2026", dataRow2.getCell(0).getStringCellValue());
-            assertEquals("MISA COMUNITARIA", dataRow2.getCell(1).getStringCellValue());
-            assertEquals(20.00, dataRow2.getCell(2).getNumericCellValue());
+            assertEquals("R-002", dataRow2.getCell(1).getStringCellValue());
+            assertEquals("MISA COMUNITARIA", dataRow2.getCell(2).getStringCellValue());
+            assertEquals(20.00, dataRow2.getCell(3).getNumericCellValue());
 
             // Total row
             Row totalRow = sheet.getRow(5);
             assertNotNull(totalRow);
             assertEquals("TOTAL", totalRow.getCell(0).getStringCellValue());
             assertEquals("", totalRow.getCell(1).getStringCellValue());
-            assertEquals(70.00, totalRow.getCell(2).getNumericCellValue());
+            assertEquals("", totalRow.getCell(2).getStringCellValue());
+            assertEquals(70.00, totalRow.getCell(3).getNumericCellValue());
         }
     }
 }

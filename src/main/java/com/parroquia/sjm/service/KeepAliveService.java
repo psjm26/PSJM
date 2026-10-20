@@ -23,7 +23,7 @@ public class KeepAliveService {
         this.dataCleanupService = dataCleanupService;
     }
 
-    @Scheduled(fixedRate = 600000)
+    @Scheduled(fixedRate = 150000) // 5 min
     public void keepAlive() {
         log.info("KeepAlive: Enviando ping de salud para evitar suspensión...");
         
