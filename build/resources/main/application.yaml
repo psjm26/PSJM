@@ -19,7 +19,7 @@ spring:
 # Configuración de Supabase
 # Se recomienda setear estas variables en el entorno (Koyeb o Local)
 supabase:
-  url: ${SUPABASE_URL:https://script.google.com/macros/s} # https://plnkegpxazzucliguapm.supabase.co
+  url: ${SUPABASE_URL:https://vlgcxbndrffbrhwzczkw.supabase.co} # https://plnkegpxazzucliguapm.supabase.co
   key: ${SUPABASE_KEY:sb_publishable_q5vRwb6xvU6Kkyvz2ufCjg_MKFAvw0t} # eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsbmtlZ3B4YXp6dWNsaWd1YXBtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3MTY2OTAsImV4cCI6MjA5NjI5MjY5MH0.2eSQ-FBC-XEWpLowe9tS81MYxJBZilAVlpDnkDhvDqg
 
 logging:
@@ -30,6 +30,10 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
 
 app:
+  jwt:
+    # En producción debe definirse la variable de entorno JWT_SECRET.
+    # El valor alternativo solo permite ejecutar el proyecto localmente.
+    secret: ${JWT_SECRET:local-development-jwt-secret-change-this-value-1234567890-abcdef}
   reports:
     template-path: "templates/"
   concurrency:

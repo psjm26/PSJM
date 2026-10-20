@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.parroquia.sjm.config.JwtHttpSecurityTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-10-17T15:13:34.454Z" hostname="DESKTOP-ATOA7B3" time="12.709">
+  <properties/>
+  <testcase name="rechazaTokenInvalido()" classname="com.parroquia.sjm.config.JwtHttpSecurityTest" time="2.982"/>
+  <testcase name="rechazaPeticionProtegidaSinToken()" classname="com.parroquia.sjm.config.JwtHttpSecurityTest" time="0.057"/>
+  <testcase name="aceptaTokenValidoConCargoPermitido()" classname="com.parroquia.sjm.config.JwtHttpSecurityTest" time="0.738"/>
+  <system-out><![CDATA[10:13:35.107 [Test worker] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.parroquia.sjm.config.JwtHttpSecurityTest]: JwtHttpSecurityTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+10:13:35.540 [Test worker] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.parroquia.sjm.SjmApplication for test class com.parroquia.sjm.config.JwtHttpSecurityTest
+2026-10-17 10:13:37 - Starting JwtHttpSecurityTest using Java 17.0.12 with PID 20900 (started by Martin Cajo in C:\Users\Martin Cajo\Desktop\Backend PSJM\sjm)
+2026-10-17 10:13:37 - Running with Spring Boot v3.4.2, Spring v6.2.2
+2026-10-17 10:13:37 - No active profile set, falling back to 1 default profile: "default"
+2026-10-17 10:13:43 - Netty started on port 62806 (http)
+2026-10-17 10:13:43 - Started JwtHttpSecurityTest in 7.363 seconds (process running for 12.414)
+2026-10-17 10:13:43 - KeepAlive: Enviando ping de salud para evitar suspensión...
+2026-10-17 10:13:45 - KeepAlive: Respuesta del servidor: OK
+2026-10-17 10:13:45 - ? Iniciando limpieza de datos anteriores a: 2025-10-17
+2026-10-17 10:13:46 - >> [GET] /api/v1/psjm/consultar/tabla?{tabla=[horario]}
+2026-10-17 10:13:46 - << [GET] /api/v1/psjm/consultar/tabla -> 401 (175 ms)
+2026-10-17 10:13:46 - No se pudo parsear el count de misas particulares eliminadas: */*
+2026-10-17 10:13:46 - No se pudo parsear el count de horarios eliminados: */*
+2026-10-17 10:13:46 - ? Misas particulares eliminadas: 0
+2026-10-17 10:13:46 - No se pudo parsear el count de misas comunitarias eliminadas: */*
+2026-10-17 10:13:46 - ? Horarios eliminados: 0
+2026-10-17 10:13:46 - ? Misas comunitarias eliminadas: 0
+2026-10-17 10:13:46 - ? Limpieza de datos completada - Horarios: 0, Misas Particulares: 0, Misas Comunitarias: 0
+2026-10-17 10:13:46 - >> [GET] /api/v1/psjm/consultar/tabla?{tabla=[horario]}
+2026-10-17 10:13:46 - << [GET] /api/v1/psjm/consultar/tabla -> 401 (18 ms)
+2026-10-17 10:13:46 - >> [GET] /api/v1/psjm/consultar/tabla?{tabla=[horario]}
+2026-10-17 10:13:47 - << [GET] /api/v1/psjm/consultar/tabla -> 0 (590 ms)
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
