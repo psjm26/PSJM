@@ -30,6 +30,11 @@ logging:
     console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
 
 app:
+  jwt:
+    # En producción debe definirse la variable de entorno JWT_SECRET.
+    # El valor alternativo solo permite ejecutar el proyecto localmente.
+    # cb567e9e-d865-421f-bc8a-206da01667aa
+    secret: ${JWT_SECRET:local-development-jwt-secret-change-this-value-1234567890-abcdef}
   reports:
     template-path: "templates/"
   concurrency:
