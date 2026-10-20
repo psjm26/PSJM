@@ -79,13 +79,13 @@ public class BautizosService {
                 
                 replacements.put("{{FOL}}", nvl(data.folio()));
                 replacements.put("{{REG}}", nvl(data.nDeRegistro()));
-                replacements.put("{{ANIO_B}}", String.valueOf(data.anioBautizo()));
-                replacements.put("{{DIA_B}}", String.valueOf(data.diaBautizo()));
+                replacements.put("{{ANIO_B}}", data.anioBautizo() != null ? String.valueOf(data.anioBautizo()) : "-");
+                replacements.put("{{DIA_B}}", data.diaBautizo() != null ? String.valueOf(data.diaBautizo()) : "-");
                 replacements.put("{{MES_B}}", nvl(data.mesBautizo()).toUpperCase());
                 replacements.put("{{LUGAR_N}}", nvl(data.lugarNacimiento()).toUpperCase());
-                replacements.put("{{DIA_N}}", String.valueOf(data.diaNacimiento()));
+                replacements.put("{{DIA_N}}", data.diaNacimiento() != null ? String.valueOf(data.diaNacimiento()) : "-");
                 replacements.put("{{MES_N}}", nvl(data.mesNacimiento()).toUpperCase());
-                replacements.put("{{ANIO_N}}", String.valueOf(data.anioNacimiento()));
+                replacements.put("{{ANIO_N}}", data.anioNacimiento() != null ? String.valueOf(data.anioNacimiento()) : "-");
                 replacements.put("{{PADRE}}", nvl(data.nombrePadre()).toUpperCase());
                 replacements.put("{{MADRE}}", nvl(data.nombreMadre()).toUpperCase());
                 replacements.put("{{PADRINO}}", nvl(data.nombrePadrino()).toUpperCase());
