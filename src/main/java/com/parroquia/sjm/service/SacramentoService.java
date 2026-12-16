@@ -2,12 +2,16 @@ package com.parroquia.sjm.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
+import java.util.Locale;
 
 /**
  * Servicio genérico para escrituras de sacramentos (bautizo, confirmación, matrimonio).
@@ -34,12 +38,7 @@ public class SacramentoService {
                 .bodyValue(body)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, response ->
-                    response.bodyToMono(String.class)
-                            .flatMap(errorBody -> {
-                                log.error("Error de Supabase al insertar en {}: {}", tabla, errorBody);
-                                return Mono.error(new RuntimeException("Error al guardar en Supabase"));
-                            })
-                )
+                        convertirErrorSupabase(response, "insertar en " + tabla, "Error al guardar en Supabase"))
                 .bodyToMono(Void.class)
                 .thenReturn(Map.of("ok", true, "message", "Registro de " + tabla + " guardado"));
     }
@@ -59,12 +58,7 @@ public class SacramentoService {
                 .bodyValue(body)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, response ->
-                    response.bodyToMono(String.class)
-                            .flatMap(errorBody -> {
-                                log.error("Error de Supabase al actualizar {} id={}: {}", tabla, id, errorBody);
-                                return Mono.error(new RuntimeException("Error al actualizar en Supabase"));
-                            })
-                )
+                        convertirErrorSupabase(response, "actualizar " + tabla + " id=" + id, "Error al actualizar en Supabase"))
                 .bodyToMono(Void.class)
                 .thenReturn(Map.of("ok", true, "message", "Registro de " + tabla + " actualizado"));
     }
@@ -77,13 +71,41 @@ public class SacramentoService {
                         .build())
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, response ->
-                    response.bodyToMono(String.class)
-                            .flatMap(errorBody -> {
-                                log.error("Error de Supabase al eliminar {} id={}: {}", tabla, id, errorBody);
-                                return Mono.error(new RuntimeException("Error al eliminar en Supabase"));
-                            })
-                )
+                        convertirErrorSupabase(response, "eliminar " + tabla + " id=" + id, "Error al eliminar en Supabase"))
                 .bodyToMono(Void.class)
                 .thenReturn(Map.of("ok", true, "message", "Registro de " + tabla + " eliminado"));
+    }
+
+    private Mono<? extends Throwable> convertirErrorSupabase(
+            ClientResponse response,
+            String operacion,
+            String mensajeGenerico
+    ) {
+        return response.bodyToMono(String.class)
+                .defaultIfEmpty("")
+                .map(errorBody -> {
+                    log.error("Error de Supabase al {}: {}", operacion, errorBody);
+                    if (esErrorDeAlmacenamiento(response.statusCode().value(), errorBody)) {
+                        return new ResponseStatusException(
+                                HttpStatus.INSUFFICIENT_STORAGE,
+                                "SUPABASE_STORAGE_FULL"
+                        );
+                    }
+                    return new RuntimeException(mensajeGenerico);
+                });
+    }
+
+    private boolean esErrorDeAlmacenamiento(int status, String errorBody) {
+        if (status == HttpStatus.INSUFFICIENT_STORAGE.value()) return true;
+
+        String mensaje = errorBody.toLowerCase(Locale.ROOT);
+        return mensaje.contains("53100")
+                || mensaje.contains("no space left on device")
+                || mensaje.contains("database is full")
+                || mensaje.contains("database size limit")
+                || mensaje.contains("quota exceeded")
+                || mensaje.contains("storage limit")
+                || mensaje.contains("disk full")
+                || mensaje.contains("could not extend file");
     }
 }
