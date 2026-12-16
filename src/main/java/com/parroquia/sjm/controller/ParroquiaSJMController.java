@@ -8,6 +8,7 @@ import com.parroquia.sjm.model.response.Horario.HorarioMisas;
 import com.parroquia.sjm.model.response.MisaDisponibilidadResponse;
 import com.parroquia.sjm.model.response.MisasConsultaResponse;
 import com.parroquia.sjm.service.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -32,19 +35,20 @@ public class ParroquiaSJMController {
     private final SacramentoService sacramentoService;
     private final ConsultaService consultaService;
     private final ConfirmacionesService confirmacionesService;
+    private final PublicacionesParroquialesService publicacionesService;
 
     private static final String MS_WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-    public ParroquiaSJMController(MisaParticularService misaParticularService, 
-                                  MisaComunitariaService misaComunitariaService, 
-                                  BautizosService bautizosService, 
-                                  HorarioService horarioService, 
+    public ParroquiaSJMController(MisaParticularService misaParticularService,
+                                  MisaComunitariaService misaComunitariaService,
+                                  BautizosService bautizosService,
+                                  HorarioService horarioService,
                                   UsuarioService usuarioService,
                                   DocumentoService documentoService,
                                   ReporteService reporteService,
                                   SacramentoService sacramentoService,
                                   ConsultaService consultaService,
-                                  ConfirmacionesService confirmacionesService) {
+                                  ConfirmacionesService confirmacionesService, PublicacionesParroquialesService publicacionesService) {
         this.misaParticularService = misaParticularService;
         this.misaComunitariaService = misaComunitariaService;
         this.bautizosService = bautizosService;
@@ -55,6 +59,7 @@ public class ParroquiaSJMController {
         this.sacramentoService = sacramentoService;
         this.consultaService = consultaService;
         this.confirmacionesService = confirmacionesService;
+        this.publicacionesService = publicacionesService;
     }
 
     @GetMapping("/health")
@@ -381,5 +386,57 @@ public class ParroquiaSJMController {
                         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + reporte.nombreArchivo())
                         .contentType(MediaType.APPLICATION_OCTET_STREAM)
                         .body(reporte.contenido()));
+    }
+
+    @GetMapping("/proclamas")
+    public Mono<List<Map<String, Object>>> consultarProclamas(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return publicacionesService.consultarProclamas(desde, hasta);
+    }
+
+    @PostMapping("/proclamas")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<Map<String, Object>> crearProclama(@RequestBody Map<String, Object> datos) {
+        return publicacionesService.crearProclama(datos);
+    }
+
+    @PatchMapping("/proclamas/{id}")
+    public Mono<Map<String, Object>> actualizarProclama(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> datos) {
+        return publicacionesService.actualizarProclama(id, datos);
+    }
+
+    @DeleteMapping("/proclamas/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> eliminarProclama(@PathVariable Long id) {
+        return publicacionesService.eliminarProclama(id);
+    }
+
+    @GetMapping("/avisos")
+    public Mono<List<Map<String, Object>>> consultarAvisos(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+        return publicacionesService.consultarAvisos(desde, hasta);
+    }
+
+    @PostMapping("/avisos")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<Map<String, Object>> crearAviso(@RequestBody Map<String, Object> datos) {
+        return publicacionesService.crearAviso(datos);
+    }
+
+    @PatchMapping("/avisos/{id}")
+    public Mono<Map<String, Object>> actualizarAviso(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> datos) {
+        return publicacionesService.actualizarAviso(id, datos);
+    }
+
+    @DeleteMapping("/avisos/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> eliminarAviso(@PathVariable Long id) {
+        return publicacionesService.eliminarAviso(id);
     }
 }
