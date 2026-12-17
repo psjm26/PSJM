@@ -52,7 +52,9 @@ public class WebSecurityConfig {
     private static final Set<String> PUBLIC_PATHS = Set.of(
             "/api/v1/psjm/health",
             "/api/v1/psjm/usuarios/login",
-            "/api/v1/psjm/usuarios/registrar"
+            "/api/v1/psjm/usuarios/registrar",
+            "/api/v1/psjm/usuarios/solicitar-recuperacion",
+            "/api/v1/psjm/usuarios/restablecer-clave"
     );
 
     public static boolean isPublicPath(String path) {
@@ -71,6 +73,8 @@ public class WebSecurityConfig {
                         .pathMatchers("/api/v1/psjm/health").permitAll()
                         .pathMatchers("/api/v1/psjm/usuarios/login").permitAll()
                         .pathMatchers("/api/v1/psjm/usuarios/registrar").permitAll()
+                        .pathMatchers("/api/v1/psjm/usuarios/solicitar-recuperacion").permitAll()
+                        .pathMatchers("/api/v1/psjm/usuarios/restablecer-clave").permitAll()
                         .pathMatchers("/api/v1/psjm/usuarios/sacerdotes").hasAuthority("ROLE_SECRETARIA")
                         .anyExchange().hasAnyAuthority(CARGOS_PERMITIDOS.toArray(String[]::new))
                 )

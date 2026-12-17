@@ -12,6 +12,8 @@ class WebSecurityConfigTest {
         assertTrue(WebSecurityConfig.isPublicPath("/api/v1/psjm/health"));
         assertTrue(WebSecurityConfig.isPublicPath("/api/v1/psjm/usuarios/login"));
         assertTrue(WebSecurityConfig.isPublicPath("/api/v1/psjm/usuarios/registrar"));
+        assertTrue(WebSecurityConfig.isPublicPath("/api/v1/psjm/usuarios/solicitar-recuperacion"));
+        assertTrue(WebSecurityConfig.isPublicPath("/api/v1/psjm/usuarios/restablecer-clave"));
 
         assertFalse(WebSecurityConfig.isPublicPath("/api/v1/psjm/consultar/tabla"));
         assertFalse(WebSecurityConfig.isPublicPath("/api/v1/psjm/guardar/sacramento"));

@@ -1,0 +1,80 @@
+package com.parroquia.sjm.service;
+
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import javax.imageio.ImageIO;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.test.StepVerifier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+class PasswordResetServiceTest {
+
+    private final WebClient supabaseWebClient = mock(WebClient.class);
+    private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+    private final JavaMailSender mailSender = mock(JavaMailSender.class);
+    private final PasswordResetService service =
+            new PasswordResetService(supabaseWebClient, passwordEncoder, mailSender, "parroquia@example.com");
+
+    @Test
+    void solicitarRecuperacionRechazaIdentificadorVacioSinConsultarServicios() {
+        StepVerifier.create(service.solicitarRecuperacion("  "))
+                .expectErrorSatisfies(error -> {
+                    ResponseStatusException exception = (ResponseStatusException) error;
+                    assertEquals(400, exception.getStatusCode().value());
+                })
+                .verify();
+
+        verifyNoInteractions(supabaseWebClient, passwordEncoder, mailSender);
+    }
+
+    @Test
+    void restablecerClaveRechazaCodigoConFormatoInvalidoSinConsultarServicios() {
+        StepVerifier.create(service.restablecerClave("usuario", "123", "claveNueva"))
+                .expectErrorSatisfies(error -> {
+                    ResponseStatusException exception = (ResponseStatusException) error;
+                    assertEquals(400, exception.getStatusCode().value());
+                })
+                .verify();
+
+        verifyNoInteractions(supabaseWebClient, passwordEncoder, mailSender);
+    }
+
+    @Test
+    void construirHtmlCorreoPreservaPorcentajesCssYReemplazaDatosDelCodigo() {
+        String html = PasswordResetService.construirHtmlCorreo("01234567", 10);
+
+        assertTrue(html.contains("width=\"100%\""));
+        assertTrue(html.contains("background=\"cid:parroquiaFondo\""));
+        assertTrue(html.contains("01234567"));
+        assertTrue(html.contains("10 minutos"));
+        assertFalse(html.contains("{{codigo}}"));
+        assertFalse(html.contains("{{minutos}}"));
+    }
+
+    @Test
+    void imagenDeFondoTieneOpacidadMaximaDelVeintePorCiento() throws IOException {
+        BufferedImage imagen = ImageIO.read(
+                PasswordResetServiceTest.class.getResource("/images/LogoMarcaAgua.png"));
+        assertNotNull(imagen);
+
+        int opacidadMaxima = 0;
+        for (int y = 0; y < imagen.getHeight(); y++) {
+            for (int x = 0; x < imagen.getWidth(); x++) {
+                opacidadMaxima = Math.max(opacidadMaxima, imagen.getRGB(x, y) >>> 24);
+            }
+        }
+
+        assertEquals(51, opacidadMaxima);
+    }
+}

@@ -153,6 +153,10 @@ public class UsuarioService {
         String apellidos = (String) nuevoUsuario.get("apellidos");
         String cargo = (String) nuevoUsuario.get("cargo");
         String telefono = (String) nuevoUsuario.getOrDefault("telefono", "");
+        Object correoRecibido = nuevoUsuario.get("correo");
+        String correo = correoRecibido instanceof String
+                ? ((String) correoRecibido).trim().toLowerCase(java.util.Locale.ROOT)
+                : "";
 
         // Validaciones
         if (usuario == null || usuario.trim().isEmpty() ||
@@ -174,19 +178,28 @@ public class UsuarioService {
             ));
         }
 
+        if (!correo.isBlank() && !correo.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            return Mono.just(Map.of(
+                    "ok", false,
+                    "message", "El correo electrónico no es válido"
+            ));
+        }
+
         // Encriptar contraseña
         String claveEncriptada = passwordEncoder.encode(clave);
 
         // Preparar datos para Supabase
-        Map<String, Object> usuarioSupabase = Map.of(
-                "usuario", usuario,
-                "clave", claveEncriptada,
-                "nombres", nombres,
-                "apellidos", apellidos,
-                "cargo", cargo,
-                "telefono", telefono,
-                "activo", true
-        );
+        Map<String, Object> usuarioSupabase = new HashMap<>();
+        usuarioSupabase.put("usuario", usuario);
+        usuarioSupabase.put("clave", claveEncriptada);
+        usuarioSupabase.put("nombres", nombres);
+        usuarioSupabase.put("apellidos", apellidos);
+        usuarioSupabase.put("cargo", cargo);
+        usuarioSupabase.put("telefono", telefono);
+        usuarioSupabase.put("activo", true);
+        if (!correo.isBlank()) {
+            usuarioSupabase.put("correo", correo);
+        }
 
         return supabaseWebClient.post()
                 .uri("/rest/v1/usuarios")
@@ -196,6 +209,9 @@ public class UsuarioService {
                     response.bodyToMono(String.class)
                             .flatMap(errorBody -> {
                                 if (errorBody.contains("duplicate key")) {
+                                    if (errorBody.contains("correo")) {
+                                        return Mono.error(new RuntimeException("El correo ya está asociado a otra cuenta"));
+                                    }
                                     return Mono.error(new RuntimeException("El usuario ya existe"));
                                 }
                                 return Mono.error(new RuntimeException("Error al guardar usuario: " + errorBody));
@@ -208,14 +224,16 @@ public class UsuarioService {
                     Map<String, Object> resultado = new java.util.HashMap<>();
                     resultado.put("ok", true);
                     resultado.put("message", "Usuario registrado exitosamente");
-                    Map<String, Object> usuarioInfo = Map.of(
-                            "usuario", usuario,
-                            "nombres", nombres,
-                            "apellidos", apellidos,
-                            "cargo", cargo,
-                            "telefono", telefono,
-                            "activo", true
-                    );
+                    Map<String, Object> usuarioInfo = new HashMap<>();
+                    usuarioInfo.put("usuario", usuario);
+                    usuarioInfo.put("nombres", nombres);
+                    usuarioInfo.put("apellidos", apellidos);
+                    usuarioInfo.put("cargo", cargo);
+                    usuarioInfo.put("telefono", telefono);
+                    usuarioInfo.put("activo", true);
+                    if (!correo.isBlank()) {
+                        usuarioInfo.put("correo", correo);
+                    }
                     resultado.put("usuario", usuarioInfo);
                     resultado.put("token", tokenService.createToken(usuario, cargo));
                     return Mono.just(resultado);

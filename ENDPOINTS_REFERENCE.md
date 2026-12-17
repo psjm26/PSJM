@@ -302,8 +302,6 @@ curl -X POST http://localhost:8080/api/v1/usuarios/login \
 - Manejo global de errores
 - Generación de reportes Word
 
-
-
 ---
 
 **¡Tu API REST está estructurada y lista para integración con Supabase!** 🚀

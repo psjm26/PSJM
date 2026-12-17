@@ -20,6 +20,9 @@ repositories {
 dependencies {
 	// Web Reactiva
 	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+
+	// Envío de correos por SMTP
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
 	
 	// Seguridad (BCrypt para encriptación de contraseñas)
 	implementation 'org.springframework.boot:spring-boot-starter-security'

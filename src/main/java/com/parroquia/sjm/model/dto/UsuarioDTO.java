@@ -15,6 +15,7 @@ public record UsuarioDTO(
     String apellidos,
     String cargo,
     String telefono,
+    String correo,
     Boolean activo,
     @JsonProperty("created_at")
     OffsetDateTime createdAt,

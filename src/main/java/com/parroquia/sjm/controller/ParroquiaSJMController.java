@@ -1,7 +1,6 @@
 package com.parroquia.sjm.controller;
 
 import com.parroquia.sjm.model.dto.BautizosDTO;
-import com.parroquia.sjm.model.dto.HorarioDTO;
 import com.parroquia.sjm.model.dto.MisaParticularDTO;
 import com.parroquia.sjm.model.dto.MisaComunitariaDTO;
 import com.parroquia.sjm.model.response.Horario.HorarioMisas;
@@ -36,6 +35,7 @@ public class ParroquiaSJMController {
     private final ConsultaService consultaService;
     private final ConfirmacionesService confirmacionesService;
     private final PublicacionesParroquialesService publicacionesService;
+    private final PasswordResetService passwordResetService;
 
     private static final String MS_WORD_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -48,7 +48,9 @@ public class ParroquiaSJMController {
                                   ReporteService reporteService,
                                   SacramentoService sacramentoService,
                                   ConsultaService consultaService,
-                                  ConfirmacionesService confirmacionesService, PublicacionesParroquialesService publicacionesService) {
+                                  ConfirmacionesService confirmacionesService,
+                                  PublicacionesParroquialesService publicacionesService,
+                                  PasswordResetService passwordResetService) {
         this.misaParticularService = misaParticularService;
         this.misaComunitariaService = misaComunitariaService;
         this.bautizosService = bautizosService;
@@ -60,6 +62,7 @@ public class ParroquiaSJMController {
         this.consultaService = consultaService;
         this.confirmacionesService = confirmacionesService;
         this.publicacionesService = publicacionesService;
+        this.passwordResetService = passwordResetService;
     }
 
     @GetMapping("/health")
@@ -88,6 +91,23 @@ public class ParroquiaSJMController {
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Map<String, Object>> registrarUsuario(@RequestBody Map<String, Object> nuevoUsuario) {
         return usuarioService.registrarUsuario(nuevoUsuario);
+    }
+
+    @PostMapping("/usuarios/solicitar-recuperacion")
+    public Mono<ResponseEntity<Map<String, Object>>> solicitarRecuperacionClave(
+            @RequestBody Map<String, String> solicitud) {
+        return passwordResetService.solicitarRecuperacion(solicitud.get("identificador"))
+                .map(ResponseEntity::ok);
+    }
+
+    @PostMapping("/usuarios/restablecer-clave")
+    public Mono<ResponseEntity<Map<String, Object>>> restablecerClave(
+            @RequestBody Map<String, String> solicitud) {
+        return passwordResetService.restablecerClave(
+                        solicitud.get("identificador"),
+                        solicitud.get("codigo"),
+                        solicitud.get("nuevaClave"))
+                .map(ResponseEntity::ok);
     }
 
     @GetMapping("/usuarios/sacerdotes")

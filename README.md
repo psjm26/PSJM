@@ -84,10 +84,24 @@ En `application.yaml`, configura:
 ```yaml
 supabase:
   url: ${SUPABASE_URL}      # Tu URL de Supabase
-  key: ${SUPABASE_KEY}      # Tu API Key de Supabase
+  key: ${SUPABASE_KEY}      # Clave secret (sb_secret_) o service_role legacy; solo backend
+spring:
+  mail:
+    username: ${EMAIL}      # Cuenta Gmail remitente
+    password: ${PW}         # Contraseña de aplicación de Google
 ```
 
-En **Koyeb** (producción), establece estas variables en el panel de control.
+En el hosting, configura estas variables como secretos. `PW` debe ser la contraseña
+de aplicación de Google, sin espacios; nunca uses la contraseña normal de Gmail ni
+la guardes en el repositorio. La clave `SUPABASE_KEY` debe ser la clave de servidor `sb_secret_...` o la
+`service_role` legacy. El backend rechaza claves publicables o `anon`. Ambas
+claves de servidor son secretas; nunca las incluyas en Angular.
+
+El correo de recuperación se envía en HTML con el emblema institucional incluido
+en el backend (`src/main/resources/images/LogoSJM.png`), además de una marca de agua
+al 20% de opacidad (80% de transparencia) en el cuerpo
+(`src/main/resources/images/LogoMarcaAgua.png`).
+También conserva una alternativa de texto plano para clientes de correo que no muestran HTML.
 
 ---
 

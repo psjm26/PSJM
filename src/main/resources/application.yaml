@@ -7,6 +7,18 @@ server:
 spring:
   application:
     name: sjm-backend
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${EMAIL:}
+    password: ${PW:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   main:
     banner-mode: "off"
   jackson:
@@ -20,7 +32,7 @@ spring:
 # Se recomienda setear estas variables en el entorno (Koyeb o Local)
 supabase:
   url: ${SUPABASE_URL:https://vlgcxbndrffbrhwzczkw.supabase.co} # https://plnkegpxazzucliguapm.supabase.co
-  key: ${SUPABASE_KEY:sb_publishable_q5vRwb6xvU6Kkyvz2ufCjg_MKFAvw0t} # eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBsbmtlZ3B4YXp6dWNsaWd1YXBtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3MTY2OTAsImV4cCI6MjA5NjI5MjY5MH0.2eSQ-FBC-XEWpLowe9tS81MYxJBZilAVlpDnkDhvDqg
+  key: ${SUPABASE_KEY:}
 
 logging:
   level:
