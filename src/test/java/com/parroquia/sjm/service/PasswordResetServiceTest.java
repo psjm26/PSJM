@@ -52,14 +52,24 @@ class PasswordResetServiceTest {
 
     @Test
     void construirHtmlCorreoPreservaPorcentajesCssYReemplazaDatosDelCodigo() {
-        String html = PasswordResetService.construirHtmlCorreo("01234567", 10);
+        String html = PasswordResetService.construirHtmlCorreo("usuario-demo", "01234567", 10);
 
         assertTrue(html.contains("width=\"100%\""));
         assertTrue(html.contains("background=\"cid:parroquiaFondo\""));
+        assertTrue(html.contains("Su usuario es: <strong style=\"color:#17324d;\">usuario-demo</strong>"));
         assertTrue(html.contains("01234567"));
         assertTrue(html.contains("10 minutos"));
+        assertFalse(html.contains("{{usuario}}"));
         assertFalse(html.contains("{{codigo}}"));
         assertFalse(html.contains("{{minutos}}"));
+    }
+
+    @Test
+    void construirHtmlCorreoEscapaElUsuarioAntesDeInsertarloEnElHtml() {
+        String html = PasswordResetService.construirHtmlCorreo("<admin&>", "01234567", 10);
+
+        assertTrue(html.contains("&lt;admin&amp;&gt;"));
+        assertFalse(html.contains("<admin&>"));
     }
 
     @Test

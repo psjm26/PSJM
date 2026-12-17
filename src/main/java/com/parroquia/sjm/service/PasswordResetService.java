@@ -202,7 +202,7 @@ public class PasswordResetService {
                         .next()
                         .switchIfEmpty(Mono.error(new IllegalStateException(
                                 "Supabase no devolvió el código de recuperación creado."))))
-                .flatMap(codigoGuardado -> enviarCorreo(usuario.correo(), codigo)
+                .flatMap(codigoGuardado -> enviarCorreo(usuario.correo(), usuario.usuario(), codigo)
                                 .thenReturn(Map.<String, Object>of(
                                         "ok", true,
                                         "message", GENERIC_REQUEST_MESSAGE
@@ -221,17 +221,18 @@ public class PasswordResetService {
                         }));
     }
 
-    private Mono<Void> enviarCorreo(String correo, String codigo) {
+    private Mono<Void> enviarCorreo(String correo, String nombreUsuario, String codigo) {
         return Mono.fromRunnable(() -> {
             String textoPlano = """
                     Recibimos una solicitud para restablecer la clave de su cuenta.
 
+                    Su usuario es: %s
                     Su código de recuperación es: %s
 
                     El código vence en %d minutos y solo se puede utilizar una vez. No lo comparta con nadie.
                     Si usted no solicitó este cambio, puede ignorar este correo.
-                    """.formatted(codigo, CODE_TTL_MINUTES);
-            String html = construirHtmlCorreo(codigo, CODE_TTL_MINUTES);
+                    """.formatted(nombreUsuario, codigo, CODE_TTL_MINUTES);
+            String html = construirHtmlCorreo(nombreUsuario, codigo, CODE_TTL_MINUTES);
 
             MimeMessage mensaje = mailSender.createMimeMessage();
             try {
@@ -250,7 +251,7 @@ public class PasswordResetService {
         }).subscribeOn(Schedulers.boundedElastic()).then();
     }
 
-    static String construirHtmlCorreo(String codigo, int minutosVigencia) {
+    static String construirHtmlCorreo(String nombreUsuario, String codigo, int minutosVigencia) {
         return """
                     <!doctype html>
                     <html lang="es">
@@ -275,6 +276,7 @@ public class PasswordResetService {
                                 <td background="cid:parroquiaFondo" style="padding:32px 30px 28px;background-color:#ffffff;background-image:url('cid:parroquiaFondo');background-position:center center;background-repeat:no-repeat;background-size:320px auto;">
                                   <h1 style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:600;color:#17324d;">Restablecimiento de clave</h1>
                                   <p style="margin:0 0 22px;font-size:15px;line-height:24px;color:#4b5968;">Recibimos una solicitud para restablecer la clave de su cuenta. Ingrese este código en la aplicación:</p>
+                                  <p style="margin:0 0 18px;font-size:15px;line-height:22px;color:#4b5968;">Su usuario es: <strong style="color:#17324d;">{{usuario}}</strong></p>
                                   <div style="margin:0 0 22px;padding:18px 12px;text-align:center;background-color:#f7f8fa;border:1px solid #e4e8ec;border-radius:8px;">
                                     <div style="font-size:12px;line-height:18px;letter-spacing:1.5px;text-transform:uppercase;color:#697887;">Código de recuperación</div>
                                     <div style="margin-top:6px;font-size:32px;line-height:40px;font-weight:bold;letter-spacing:8px;color:#17324d;">{{codigo}}</div>
@@ -295,6 +297,7 @@ public class PasswordResetService {
                     </body>
                     </html>
                     """
+                .replace("{{usuario}}", org.springframework.web.util.HtmlUtils.htmlEscape(nombreUsuario))
                 .replace("{{codigo}}", codigo)
                 .replace("{{minutos}}", Integer.toString(minutosVigencia));
     }

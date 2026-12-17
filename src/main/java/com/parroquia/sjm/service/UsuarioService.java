@@ -122,6 +122,7 @@ public class UsuarioService {
                     usuarioInfo.put("nombres", usuarioData.getOrDefault("nombres", ""));
                     usuarioInfo.put("apellidos", usuarioData.getOrDefault("apellidos", ""));
                     usuarioInfo.put("cargo", usuarioData.getOrDefault("cargo", ""));
+                    usuarioInfo.put("correo", usuarioData.getOrDefault("correo", ""));
                     usuarioInfo.put("telefono", usuarioData.getOrDefault("telefono", ""));
                     usuarioInfo.put("activo", true);
 
