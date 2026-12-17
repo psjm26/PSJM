@@ -1,30 +1,30 @@
 package com.parroquia.sjm.service;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -45,20 +45,30 @@ public class PasswordResetService {
             Pattern.compile("\"code\"\\s*:\\s*\"([^\"]+)\"");
 
     private final WebClient supabaseWebClient;
+    private final WebClient resendWebClient;
     private final PasswordEncoder passwordEncoder;
-    private final JavaMailSender mailSender;
     private final String senderEmail;
+    private final String resendApiKey;
+    private final List<Map<String, Object>> inlineImages;
 
     public PasswordResetService(
             WebClient supabaseWebClient,
             PasswordEncoder passwordEncoder,
-            JavaMailSender mailSender,
-            @Value("${spring.mail.username:}") String senderEmail
+            @Value("${resend.api-key:}") String resendApiKey,
+            @Value("${resend.from:}") String senderEmail
     ) {
         this.supabaseWebClient = supabaseWebClient;
         this.passwordEncoder = passwordEncoder;
-        this.mailSender = mailSender;
-        this.senderEmail = senderEmail;
+        this.resendApiKey = resendApiKey == null ? "" : resendApiKey.trim();
+        this.senderEmail = senderEmail == null ? "" : senderEmail.trim();
+        this.resendWebClient = WebClient.builder()
+                .baseUrl("https://api.resend.com")
+                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + this.resendApiKey)
+                .build();
+        this.inlineImages = List.of(
+                cargarAdjuntoInline("images/LogoSJM.png", "LogoSJM.png", "parroquiaLogo"),
+                cargarAdjuntoInline("images/LogoMarcaAgua.png", "LogoMarcaAgua.png", "parroquiaFondo")
+        );
     }
 
     public Mono<Map<String, Object>> solicitarRecuperacion(String identificador) {
@@ -208,7 +218,7 @@ public class PasswordResetService {
                                         "message", GENERIC_REQUEST_MESSAGE
                                 ))
                         .onErrorResume(error -> {
-                                    log.error("No se pudo enviar un correo de recuperación: {}",
+                                            log.error("No se pudo enviar un correo de recuperación: {}",
                                             resumirCausaCorreo(error));
                             return marcarCodigoUsado(codigoGuardado.id())
                                     .onErrorResume(limpiezaError -> {
@@ -223,33 +233,62 @@ public class PasswordResetService {
     }
 
     private Mono<Void> enviarCorreo(String correo, String nombreUsuario, String codigo) {
-        return Mono.fromRunnable(() -> {
-            String textoPlano = """
-                    Recibimos una solicitud para restablecer la clave de su cuenta.
+        if (resendApiKey.isBlank() || senderEmail == null || senderEmail.isBlank()) {
+            return Mono.error(new IllegalStateException(
+                    "Falta configurar RESEND_API_KEY o RESEND_FROM en el backend."));
+        }
 
-                    Su usuario es: %s
-                    Su código de recuperación es: %s
+        String textoPlano = """
+                Recibimos una solicitud para restablecer la clave de su cuenta.
 
-                    El código vence en %d minutos y solo se puede utilizar una vez. No lo comparta con nadie.
-                    Si usted no solicitó este cambio, puede ignorar este correo.
-                    """.formatted(nombreUsuario, codigo, CODE_TTL_MINUTES);
-            String html = construirHtmlCorreo(nombreUsuario, codigo, CODE_TTL_MINUTES);
+                Su usuario es: %s
+                Su código de recuperación es: %s
 
-            MimeMessage mensaje = mailSender.createMimeMessage();
-            try {
-                MimeMessageHelper helper = new MimeMessageHelper(
-                        mensaje, true, StandardCharsets.UTF_8.name());
-                helper.setFrom(senderEmail);
-                helper.setTo(correo);
-                helper.setSubject("Código para restablecer su clave - Parroquia San Juan Macías");
-                helper.setText(textoPlano, html);
-                helper.addInline("parroquiaLogo", new ClassPathResource("images/LogoSJM.png"), "image/png");
-                helper.addInline("parroquiaFondo", new ClassPathResource("images/LogoMarcaAgua.png"), "image/png");
-                mailSender.send(mensaje);
-            } catch (MessagingException error) {
-                throw new IllegalStateException("No se pudo preparar el correo de recuperación.", error);
-            }
-        }).subscribeOn(Schedulers.boundedElastic()).then();
+                El código vence en %d minutos y solo se puede utilizar una vez. No lo comparta con nadie.
+                Si usted no solicitó este cambio, puede ignorar este correo.
+                """.formatted(nombreUsuario, codigo, CODE_TTL_MINUTES);
+        Map<String, Object> solicitudCorreo = Map.of(
+                "from", senderEmail,
+                "to", List.of(correo),
+                "subject", "Código para restablecer su clave - Parroquia San Juan Macías",
+                "html", construirHtmlCorreo(nombreUsuario, codigo, CODE_TTL_MINUTES),
+                "text", textoPlano,
+                "attachments", inlineImages
+        );
+
+        return resendWebClient.post()
+                .uri("/emails")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(solicitudCorreo)
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, response -> errorResend(response))
+                .bodyToMono(String.class)
+                .then();
+    }
+
+    static Map<String, Object> cargarAdjuntoInline(
+            String rutaRecurso,
+            String nombreArchivo,
+            String idContenido
+    ) {
+        try {
+            String contenido = Base64.getEncoder().encodeToString(
+                    new ClassPathResource(rutaRecurso).getContentAsByteArray());
+            return Map.of(
+                    "filename", nombreArchivo,
+                    "content", contenido,
+                    "content_id", idContenido
+            );
+        } catch (IOException error) {
+            throw new IllegalStateException("No se pudo cargar un recurso gráfico del correo.", error);
+        }
+    }
+
+    private Mono<? extends Throwable> errorResend(ClientResponse response) {
+        return response.bodyToMono(String.class)
+                .defaultIfEmpty("")
+                .map(body -> new IllegalStateException(
+                        "Resend rechazó el correo (HTTP " + response.statusCode().value() + "): " + body));
     }
 
     static String construirHtmlCorreo(String nombreUsuario, String codigo, int minutosVigencia) {
@@ -316,6 +355,7 @@ public class PasswordResetService {
             if (mensaje != null && !mensaje.isBlank()) {
                 String mensajeSeguro = mensaje
                         .replaceAll("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[correo oculto]")
+                        .replaceAll("\\bre_[A-Za-z0-9_-]+\\b", "[clave Resend oculta]")
                         .replaceAll("\\b\\d{8}\\b", "[código oculto]");
                 resumen.append(": ").append(mensajeSeguro);
             }

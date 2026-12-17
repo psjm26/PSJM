@@ -2,10 +2,11 @@ package com.parroquia.sjm.service;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.Base64;
+import java.util.Map;
 import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,9 +23,8 @@ class PasswordResetServiceTest {
 
     private final WebClient supabaseWebClient = mock(WebClient.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
-    private final JavaMailSender mailSender = mock(JavaMailSender.class);
     private final PasswordResetService service =
-            new PasswordResetService(supabaseWebClient, passwordEncoder, mailSender, "parroquia@example.com");
+            new PasswordResetService(supabaseWebClient, passwordEncoder, "", "");
 
     @Test
     void solicitarRecuperacionRechazaIdentificadorVacioSinConsultarServicios() {
@@ -35,7 +35,7 @@ class PasswordResetServiceTest {
                 })
                 .verify();
 
-        verifyNoInteractions(supabaseWebClient, passwordEncoder, mailSender);
+        verifyNoInteractions(supabaseWebClient, passwordEncoder);
     }
 
     @Test
@@ -47,7 +47,7 @@ class PasswordResetServiceTest {
                 })
                 .verify();
 
-        verifyNoInteractions(supabaseWebClient, passwordEncoder, mailSender);
+        verifyNoInteractions(supabaseWebClient, passwordEncoder);
     }
 
     @Test
@@ -73,10 +73,20 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void cargarAdjuntoInlineProduceImagenBase64ConIdDeContenido() {
+        Map<String, Object> adjunto = PasswordResetService.cargarAdjuntoInline(
+                "images/LogoSJM.png", "LogoSJM.png", "parroquiaLogo");
+
+        assertEquals("LogoSJM.png", adjunto.get("filename"));
+        assertEquals("parroquiaLogo", adjunto.get("content_id"));
+        assertTrue(Base64.getDecoder().decode((String) adjunto.get("content")).length > 0);
+    }
+
+    @Test
     void resumirCausaCorreoIncluyeLaCausaRealSinExponerCorreoNiCodigo() {
         RuntimeException error = new RuntimeException(
                 "MailSendException", new IllegalStateException(
-                "Fallo al enviar a persona@example.com con código 12345678"));
+                "Fallo al enviar a persona@example.com con código 12345678 y clave re_testSecret123"));
 
         String resumen = PasswordResetService.resumirCausaCorreo(error);
 
@@ -84,8 +94,10 @@ class PasswordResetServiceTest {
         assertTrue(resumen.contains("Fallo al enviar"));
         assertTrue(resumen.contains("[correo oculto]"));
         assertTrue(resumen.contains("[código oculto]"));
+        assertTrue(resumen.contains("[clave Resend oculta]"));
         assertFalse(resumen.contains("persona@example.com"));
         assertFalse(resumen.contains("12345678"));
+        assertFalse(resumen.contains("re_testSecret123"));
     }
 
     @Test

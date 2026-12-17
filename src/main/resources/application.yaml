@@ -7,18 +7,6 @@ server:
 spring:
   application:
     name: sjm-backend
-  mail:
-    host: smtp.gmail.com
-    port: 587
-    username: ${EMAIL:}
-    password: ${PW:}
-    properties:
-      mail.smtp.auth: true
-      mail.smtp.starttls.enable: true
-      mail.smtp.starttls.required: true
-      mail.smtp.connectiontimeout: 5000
-      mail.smtp.timeout: 5000
-      mail.smtp.writetimeout: 5000
   main:
     banner-mode: "off"
   jackson:
@@ -33,6 +21,11 @@ spring:
 supabase:
   url: ${SUPABASE_URL:https://vlgcxbndrffbrhwzczkw.supabase.co} # https://plnkegpxazzucliguapm.supabase.co
   key: ${SUPABASE_KEY:}
+
+resend:
+  api-key: ${RESEND_API_KEY:}
+  # Example: "Parroquia San Juan Macías <no-reply@your-verified-domain.com>"
+  from: ${RESEND_FROM:}
 
 logging:
   level:
