@@ -22,10 +22,11 @@ supabase:
   url: ${SUPABASE_URL:https://vlgcxbndrffbrhwzczkw.supabase.co} # https://plnkegpxazzucliguapm.supabase.co
   key: ${SUPABASE_KEY:}
 
-resend:
-  api-key: ${RESEND_API_KEY:}
-  # Example: "Parroquia San Juan Macías <no-reply@your-verified-domain.com>"
-  from: ${RESEND_FROM:}
+brevo:
+  api-key: ${BREVO_API_KEY:}
+  # Remitente verificado en Brevo. Ejemplo: "no-reply@tu-dominio.com" o "Parroquia San Juan Macías <no-reply@tu-dominio.com>"
+  from: ${BREVO_FROM:}
+  sender-name: ${BREVO_SENDER_NAME:Parroquia San Juan Macías}
 
 logging:
   level:

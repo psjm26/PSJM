@@ -24,7 +24,7 @@ class PasswordResetServiceTest {
     private final WebClient supabaseWebClient = mock(WebClient.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final PasswordResetService service =
-            new PasswordResetService(supabaseWebClient, passwordEncoder, "", "");
+            new PasswordResetService(supabaseWebClient, passwordEncoder, "", "", "Parroquia San Juan Macías");
 
     @Test
     void solicitarRecuperacionRechazaIdentificadorVacioSinConsultarServicios() {
@@ -55,7 +55,8 @@ class PasswordResetServiceTest {
         String html = PasswordResetService.construirHtmlCorreo("usuario-demo", "01234567", 10);
 
         assertTrue(html.contains("width=\"100%\""));
-        assertTrue(html.contains("background=\"cid:parroquiaFondo\""));
+        assertTrue(html.contains("src=\"cid:LogoSJM.png\""));
+        assertTrue(html.contains("background=\"cid:LogoMarcaAgua.png\""));
         assertTrue(html.contains("Su usuario es: <strong style=\"color:#17324d;\">usuario-demo</strong>"));
         assertTrue(html.contains("01234567"));
         assertTrue(html.contains("10 minutos"));
@@ -73,20 +74,32 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void cargarAdjuntoInlineProduceImagenBase64ConIdDeContenido() {
+    void cargarAdjuntoInlineProduceImagenBase64ConNombreParaBrevo() {
         Map<String, Object> adjunto = PasswordResetService.cargarAdjuntoInline(
-                "images/LogoSJM.png", "LogoSJM.png", "parroquiaLogo");
+                "images/LogoSJM.png", "LogoSJM.png");
 
-        assertEquals("LogoSJM.png", adjunto.get("filename"));
-        assertEquals("parroquiaLogo", adjunto.get("content_id"));
+        assertEquals("LogoSJM.png", adjunto.get("name"));
         assertTrue(Base64.getDecoder().decode((String) adjunto.get("content")).length > 0);
+    }
+
+    @Test
+    void construirRemitenteSoportaFormatoConNombreOCorreoSolo() {
+        Map<String, String> conNombre = PasswordResetService.construirRemitente(
+                "\"Parroquia SJM\" <no-reply@parroquia.org>", "Respaldo");
+        assertEquals("Parroquia SJM", conNombre.get("name"));
+        assertEquals("no-reply@parroquia.org", conNombre.get("email"));
+
+        Map<String, String> soloCorreo = PasswordResetService.construirRemitente(
+                "parroquia@gmail.com", "Parroquia San Juan Macías");
+        assertEquals("Parroquia San Juan Macías", soloCorreo.get("name"));
+        assertEquals("parroquia@gmail.com", soloCorreo.get("email"));
     }
 
     @Test
     void resumirCausaCorreoIncluyeLaCausaRealSinExponerCorreoNiCodigo() {
         RuntimeException error = new RuntimeException(
                 "MailSendException", new IllegalStateException(
-                "Fallo al enviar a persona@example.com con código 12345678 y clave re_testSecret123"));
+                "Fallo al enviar a persona@example.com con código 12345678 y clave xkeysib-testSecret123"));
 
         String resumen = PasswordResetService.resumirCausaCorreo(error);
 
@@ -94,10 +107,10 @@ class PasswordResetServiceTest {
         assertTrue(resumen.contains("Fallo al enviar"));
         assertTrue(resumen.contains("[correo oculto]"));
         assertTrue(resumen.contains("[código oculto]"));
-        assertTrue(resumen.contains("[clave Resend oculta]"));
+        assertTrue(resumen.contains("[clave Brevo oculta]"));
         assertFalse(resumen.contains("persona@example.com"));
         assertFalse(resumen.contains("12345678"));
-        assertFalse(resumen.contains("re_testSecret123"));
+        assertFalse(resumen.contains("xkeysib-testSecret123"));
     }
 
     @Test

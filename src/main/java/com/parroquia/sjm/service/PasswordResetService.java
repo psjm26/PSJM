@@ -43,31 +43,38 @@ public class PasswordResetService {
     private static final String INVALID_CODE_MESSAGE = "El código es inválido, venció o ya fue utilizado.";
     private static final Pattern SUPABASE_ERROR_CODE_PATTERN =
             Pattern.compile("\"code\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern SENDER_WITH_NAME_PATTERN =
+            Pattern.compile("^\\s*(.+?)\\s*<([^<>\\s]+@[^<>\\s]+)>\\s*$");
+    private static final String DEFAULT_SENDER_NAME = "Parroquia San Juan Macías";
 
     private final WebClient supabaseWebClient;
-    private final WebClient resendWebClient;
+    private final WebClient brevoWebClient;
     private final PasswordEncoder passwordEncoder;
     private final String senderEmail;
-    private final String resendApiKey;
+    private final String senderName;
+    private final String brevoApiKey;
     private final List<Map<String, Object>> inlineImages;
 
     public PasswordResetService(
             WebClient supabaseWebClient,
             PasswordEncoder passwordEncoder,
-            @Value("${resend.api-key:}") String resendApiKey,
-            @Value("${resend.from:}") String senderEmail
+            @Value("${brevo.api-key:}") String brevoApiKey,
+            @Value("${brevo.from:}") String senderEmail,
+            @Value("${brevo.sender-name:Parroquia San Juan Macías}") String senderName
     ) {
         this.supabaseWebClient = supabaseWebClient;
         this.passwordEncoder = passwordEncoder;
-        this.resendApiKey = resendApiKey == null ? "" : resendApiKey.trim();
+        this.brevoApiKey = brevoApiKey == null ? "" : brevoApiKey.trim();
         this.senderEmail = senderEmail == null ? "" : senderEmail.trim();
-        this.resendWebClient = WebClient.builder()
-                .baseUrl("https://api.resend.com")
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + this.resendApiKey)
+        this.senderName = (senderName == null || senderName.isBlank()) ? DEFAULT_SENDER_NAME : senderName.trim();
+        this.brevoWebClient = WebClient.builder()
+                .baseUrl("https://api.brevo.com")
+                .defaultHeader("api-key", this.brevoApiKey)
+                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                 .build();
         this.inlineImages = List.of(
-                cargarAdjuntoInline("images/LogoSJM.png", "LogoSJM.png", "parroquiaLogo"),
-                cargarAdjuntoInline("images/LogoMarcaAgua.png", "LogoMarcaAgua.png", "parroquiaFondo")
+                cargarAdjuntoInline("images/LogoSJM.png", "LogoSJM.png"),
+                cargarAdjuntoInline("images/LogoMarcaAgua.png", "LogoMarcaAgua.png")
         );
     }
 
@@ -233,9 +240,10 @@ public class PasswordResetService {
     }
 
     private Mono<Void> enviarCorreo(String correo, String nombreUsuario, String codigo) {
-        if (resendApiKey.isBlank() || senderEmail == null || senderEmail.isBlank()) {
+        Map<String, String> remitente = construirRemitente(senderEmail, senderName);
+        if (brevoApiKey.isBlank() || remitente.get("email").isBlank()) {
             return Mono.error(new IllegalStateException(
-                    "Falta configurar RESEND_API_KEY o RESEND_FROM en el backend."));
+                    "Falta configurar BREVO_API_KEY o BREVO_FROM en el backend."));
         }
 
         String textoPlano = """
@@ -247,48 +255,71 @@ public class PasswordResetService {
                 El código vence en %d minutos y solo se puede utilizar una vez. No lo comparta con nadie.
                 Si usted no solicitó este cambio, puede ignorar este correo.
                 """.formatted(nombreUsuario, codigo, CODE_TTL_MINUTES);
+
+        Map<String, Object> destinatario = (nombreUsuario != null && !nombreUsuario.isBlank())
+                ? Map.of("email", correo, "name", nombreUsuario)
+                : Map.of("email", correo);
+
         Map<String, Object> solicitudCorreo = Map.of(
-                "from", senderEmail,
-                "to", List.of(correo),
+                "sender", remitente,
+                "to", List.of(destinatario),
                 "subject", "Código para restablecer su clave - Parroquia San Juan Macías",
-                "html", construirHtmlCorreo(nombreUsuario, codigo, CODE_TTL_MINUTES),
-                "text", textoPlano,
-                "attachments", inlineImages
+                "htmlContent", construirHtmlCorreo(nombreUsuario, codigo, CODE_TTL_MINUTES),
+                "textContent", textoPlano,
+                "attachment", inlineImages
         );
 
-        return resendWebClient.post()
-                .uri("/emails")
+        return brevoWebClient.post()
+                .uri("/v3/smtp/email")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(solicitudCorreo)
                 .retrieve()
-                .onStatus(HttpStatusCode::isError, response -> errorResend(response))
+                .onStatus(HttpStatusCode::isError, response -> errorBrevo(response))
                 .bodyToMono(String.class)
                 .then();
     }
 
+    static Map<String, String> construirRemitente(String rawFrom, String defaultName) {
+        String fallbackName = (defaultName == null || defaultName.isBlank())
+                ? DEFAULT_SENDER_NAME
+                : defaultName.trim();
+        if (rawFrom == null || rawFrom.isBlank()) {
+            return Map.of("name", fallbackName, "email", "");
+        }
+        String trimmed = rawFrom.trim();
+        Matcher matcher = SENDER_WITH_NAME_PATTERN.matcher(trimmed);
+        if (matcher.matches()) {
+            String name = matcher.group(1).trim().replaceAll("^\"|\"$", "").trim();
+            String email = matcher.group(2).trim();
+            return Map.of(
+                    "name", name.isBlank() ? fallbackName : name,
+                    "email", email
+            );
+        }
+        return Map.of("name", fallbackName, "email", trimmed);
+    }
+
     static Map<String, Object> cargarAdjuntoInline(
             String rutaRecurso,
-            String nombreArchivo,
-            String idContenido
+            String nombreArchivo
     ) {
         try {
             String contenido = Base64.getEncoder().encodeToString(
                     new ClassPathResource(rutaRecurso).getContentAsByteArray());
             return Map.of(
-                    "filename", nombreArchivo,
-                    "content", contenido,
-                    "content_id", idContenido
+                    "name", nombreArchivo,
+                    "content", contenido
             );
         } catch (IOException error) {
             throw new IllegalStateException("No se pudo cargar un recurso gráfico del correo.", error);
         }
     }
 
-    private Mono<? extends Throwable> errorResend(ClientResponse response) {
+    private Mono<? extends Throwable> errorBrevo(ClientResponse response) {
         return response.bodyToMono(String.class)
                 .defaultIfEmpty("")
                 .map(body -> new IllegalStateException(
-                        "Resend rechazó el correo (HTTP " + response.statusCode().value() + "): " + body));
+                        "Brevo rechazó el correo (HTTP " + response.statusCode().value() + "): " + body));
     }
 
     static String construirHtmlCorreo(String nombreUsuario, String codigo, int minutosVigencia) {
@@ -307,13 +338,13 @@ public class PasswordResetService {
                             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e8ec;border-radius:12px;overflow:hidden;">
                               <tr>
                                 <td align="center" style="padding:28px 24px 22px;background-color:#17324d;border-bottom:4px solid #c9a45c;">
-                                  <img src="cid:parroquiaLogo" width="64" height="64" alt="Emblema de la Parroquia San Juan Macías" style="display:block;width:64px;height:64px;margin:0 auto 12px;border:0;border-radius:50%;background-color:#ffffff;">
+                                  <img src="cid:LogoSJM.png" width="64" height="64" alt="Emblema de la Parroquia San Juan Macías" style="display:block;width:64px;height:64px;margin:0 auto 12px;border:0;border-radius:50%;background-color:#ffffff;">
                                   <div style="font-size:19px;line-height:26px;font-weight:bold;color:#ffffff;">Parroquia San Juan Macías</div>
                                   <div style="margin-top:4px;font-size:13px;line-height:20px;color:#d9e2ea;">Aviso de seguridad de su cuenta</div>
                                 </td>
                               </tr>
                               <tr>
-                                <td background="cid:parroquiaFondo" style="padding:32px 30px 28px;background-color:#ffffff;background-image:url('cid:parroquiaFondo');background-position:center center;background-repeat:no-repeat;background-size:320px auto;">
+                                <td background="cid:LogoMarcaAgua.png" style="padding:32px 30px 28px;background-color:#ffffff;background-image:url('cid:LogoMarcaAgua.png');background-position:center center;background-repeat:no-repeat;background-size:320px auto;">
                                   <h1 style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:600;color:#17324d;">Restablecimiento de clave</h1>
                                   <p style="margin:0 0 22px;font-size:15px;line-height:24px;color:#4b5968;">Recibimos una solicitud para restablecer la clave de su cuenta. Ingrese este código en la aplicación:</p>
                                   <p style="margin:0 0 18px;font-size:15px;line-height:22px;color:#4b5968;">Su usuario es: <strong style="color:#17324d;">{{usuario}}</strong></p>
@@ -355,7 +386,7 @@ public class PasswordResetService {
             if (mensaje != null && !mensaje.isBlank()) {
                 String mensajeSeguro = mensaje
                         .replaceAll("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[correo oculto]")
-                        .replaceAll("\\bre_[A-Za-z0-9_-]+\\b", "[clave Resend oculta]")
+                        .replaceAll("\\bxkeysib-[A-Za-z0-9_-]+\\b", "[clave Brevo oculta]")
                         .replaceAll("\\b\\d{8}\\b", "[código oculto]");
                 resumen.append(": ").append(mensajeSeguro);
             }
