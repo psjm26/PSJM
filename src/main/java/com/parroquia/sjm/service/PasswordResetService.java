@@ -208,7 +208,8 @@ public class PasswordResetService {
                                         "message", GENERIC_REQUEST_MESSAGE
                                 ))
                         .onErrorResume(error -> {
-                            log.error("No se pudo enviar un correo de recuperación: {}", error.getClass().getSimpleName());
+                                    log.error("No se pudo enviar un correo de recuperación: {}",
+                                            resumirCausaCorreo(error));
                             return marcarCodigoUsado(codigoGuardado.id())
                                     .onErrorResume(limpiezaError -> {
                                         log.error("No se pudo invalidar el código de recuperación después del fallo SMTP");
@@ -300,6 +301,28 @@ public class PasswordResetService {
                 .replace("{{usuario}}", org.springframework.web.util.HtmlUtils.htmlEscape(nombreUsuario))
                 .replace("{{codigo}}", codigo)
                 .replace("{{minutos}}", Integer.toString(minutosVigencia));
+    }
+
+    static String resumirCausaCorreo(Throwable error) {
+        StringBuilder resumen = new StringBuilder();
+        Throwable causa = error;
+        int profundidad = 0;
+        while (causa != null && profundidad < 5) {
+            if (profundidad > 0) {
+                resumen.append(" <- ");
+            }
+            resumen.append(causa.getClass().getSimpleName());
+            String mensaje = causa.getMessage();
+            if (mensaje != null && !mensaje.isBlank()) {
+                String mensajeSeguro = mensaje
+                        .replaceAll("(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}", "[correo oculto]")
+                        .replaceAll("\\b\\d{8}\\b", "[código oculto]");
+                resumen.append(": ").append(mensajeSeguro);
+            }
+            causa = causa.getCause();
+            profundidad++;
+        }
+        return resumen.toString();
     }
 
     private Mono<CodigoRecuperacion> obtenerCodigoVigente(Long usuarioId) {

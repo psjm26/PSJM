@@ -73,6 +73,22 @@ class PasswordResetServiceTest {
     }
 
     @Test
+    void resumirCausaCorreoIncluyeLaCausaRealSinExponerCorreoNiCodigo() {
+        RuntimeException error = new RuntimeException(
+                "MailSendException", new IllegalStateException(
+                "Fallo al enviar a persona@example.com con código 12345678"));
+
+        String resumen = PasswordResetService.resumirCausaCorreo(error);
+
+        assertTrue(resumen.contains("IllegalStateException"));
+        assertTrue(resumen.contains("Fallo al enviar"));
+        assertTrue(resumen.contains("[correo oculto]"));
+        assertTrue(resumen.contains("[código oculto]"));
+        assertFalse(resumen.contains("persona@example.com"));
+        assertFalse(resumen.contains("12345678"));
+    }
+
+    @Test
     void imagenDeFondoTieneOpacidadMaximaDelVeintePorCiento() throws IOException {
         BufferedImage imagen = ImageIO.read(
                 PasswordResetServiceTest.class.getResource("/images/LogoMarcaAgua.png"));
