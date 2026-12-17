@@ -85,7 +85,7 @@ public class ParroquiaSJMController {
 
     /**
      * Registrar nuevo usuario
-     * Body: { "usuario": "...", "clave": "...", "nombres": "...", "apellidos": "...", "cargo": "..." }
+     * Body: { "usuario": "...", "correo": "...", "clave": "...", "nombres": "...", "apellidos": "...", "cargo": "..." }
      */
     @PostMapping("/usuarios/registrar")
     @ResponseStatus(HttpStatus.CREATED)

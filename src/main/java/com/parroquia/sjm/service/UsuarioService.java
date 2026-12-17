@@ -178,7 +178,14 @@ public class UsuarioService {
             ));
         }
 
-        if (!correo.isBlank() && !correo.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        if (correo.isBlank()) {
+            return Mono.just(Map.of(
+                    "ok", false,
+                    "message", "El correo electrónico es obligatorio"
+            ));
+        }
+
+        if (!correo.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             return Mono.just(Map.of(
                     "ok", false,
                     "message", "El correo electrónico no es válido"
@@ -197,9 +204,7 @@ public class UsuarioService {
         usuarioSupabase.put("cargo", cargo);
         usuarioSupabase.put("telefono", telefono);
         usuarioSupabase.put("activo", true);
-        if (!correo.isBlank()) {
-            usuarioSupabase.put("correo", correo);
-        }
+        usuarioSupabase.put("correo", correo);
 
         return supabaseWebClient.post()
                 .uri("/rest/v1/usuarios")
@@ -231,9 +236,7 @@ public class UsuarioService {
                     usuarioInfo.put("cargo", cargo);
                     usuarioInfo.put("telefono", telefono);
                     usuarioInfo.put("activo", true);
-                    if (!correo.isBlank()) {
-                        usuarioInfo.put("correo", correo);
-                    }
+                    usuarioInfo.put("correo", correo);
                     resultado.put("usuario", usuarioInfo);
                     resultado.put("token", tokenService.createToken(usuario, cargo));
                     return Mono.just(resultado);
