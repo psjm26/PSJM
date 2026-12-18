@@ -219,7 +219,8 @@ public class PasswordResetService {
                         .next()
                         .switchIfEmpty(Mono.error(new IllegalStateException(
                                 "Supabase no devolvió el código de recuperación creado."))))
-                .flatMap(codigoGuardado -> enviarCorreo(usuario.correo(), usuario.usuario(), codigo)
+                .flatMap(codigoGuardado -> enviarCorreo(
+                                usuario.correo(), usuario.usuario(), codigo)
                                 .thenReturn(Map.<String, Object>of(
                                         "ok", true,
                                         "message", GENERIC_REQUEST_MESSAGE
@@ -229,7 +230,7 @@ public class PasswordResetService {
                                             resumirCausaCorreo(error));
                             return marcarCodigoUsado(codigoGuardado.id())
                                     .onErrorResume(limpiezaError -> {
-                                        log.error("No se pudo invalidar el código de recuperación después del fallo SMTP");
+                                        log.error("No se pudo invalidar el código de recuperación después del fallo de correo");
                                         return Mono.empty();
                                     })
                                     .then(Mono.error(new ResponseStatusException(
@@ -239,7 +240,11 @@ public class PasswordResetService {
                         }));
     }
 
-    private Mono<Void> enviarCorreo(String correo, String nombreUsuario, String codigo) {
+    private Mono<Void> enviarCorreo(
+            String correo,
+            String nombreUsuario,
+            String codigo
+    ) {
         Map<String, String> remitente = construirRemitente(senderEmail, senderName);
         if (brevoApiKey.isBlank() || remitente.get("email").isBlank()) {
             return Mono.error(new IllegalStateException(
@@ -250,7 +255,7 @@ public class PasswordResetService {
                 Recibimos una solicitud para restablecer la clave de su cuenta.
 
                 Su usuario es: %s
-                Su código de recuperación es: %s
+                Código de seguridad: %s
 
                 El código vence en %d minutos y solo se puede utilizar una vez. No lo comparta con nadie.
                 Si usted no solicitó este cambio, puede ignorar este correo.
@@ -263,8 +268,9 @@ public class PasswordResetService {
         Map<String, Object> solicitudCorreo = Map.of(
                 "sender", remitente,
                 "to", List.of(destinatario),
-                "subject", "Código para restablecer su clave - Parroquia San Juan Macías",
-                "htmlContent", construirHtmlCorreo(nombreUsuario, codigo, CODE_TTL_MINUTES),
+                "subject", "Código de seguridad solicitado - Parroquia San Juan Macías",
+                "htmlContent", construirHtmlCorreo(
+                        nombreUsuario, codigo, CODE_TTL_MINUTES),
                 "textContent", textoPlano,
                 "attachment", inlineImages
         );
@@ -322,7 +328,11 @@ public class PasswordResetService {
                         "Brevo rechazó el correo (HTTP " + response.statusCode().value() + "): " + body));
     }
 
-    static String construirHtmlCorreo(String nombreUsuario, String codigo, int minutosVigencia) {
+    static String construirHtmlCorreo(
+            String nombreUsuario,
+            String codigo,
+            int minutosVigencia
+    ) {
         return """
                     <!doctype html>
                     <html lang="es">
@@ -349,12 +359,12 @@ public class PasswordResetService {
                                     <img src="cid:LogoMarcaAgua.png" width="320" alt="" style="display:block;width:320px;max-width:100%;height:auto;margin:16px auto 0;border:0;">
                                   </div>
                                   <div style="opacity:0.999;">
-                                    <h1 style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:600;color:#17324d;">Restablecimiento de clave</h1>
-                                    <p style="margin:0 0 22px;font-size:15px;line-height:24px;color:#4b5968;">Recibimos una solicitud para restablecer la clave de su cuenta. Ingrese este código en la aplicación:</p>
+                                    <h1 style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:600;color:#17324d;">Código de seguridad solicitado</h1>
+                                    <p style="margin:0 0 22px;font-size:15px;line-height:24px;color:#4b5968;">Recibimos una solicitud para restablecer la clave de su cuenta.</p>
                                     <p style="margin:0 0 18px;font-size:15px;line-height:22px;color:#4b5968;">Su usuario es: <strong style="color:#17324d;">{{usuario}}</strong></p>
                                     <div style="margin:0 0 22px;padding:18px 12px;text-align:center;background-color:#f7f8fa;border:1px solid #e4e8ec;border-radius:8px;">
-                                      <div style="font-size:12px;line-height:18px;letter-spacing:1.5px;text-transform:uppercase;color:#697887;">Código de recuperación</div>
-                                      <div style="margin-top:6px;font-size:32px;line-height:40px;font-weight:bold;letter-spacing:8px;color:#17324d;">{{codigo}}</div>
+                                      <div style="font-size:14px;line-height:22px;color:#697887;">Código de seguridad:</div>
+                                      <div style="margin-top:8px;font-size:32px;line-height:40px;font-weight:bold;letter-spacing:8px;color:#17324d;">{{codigo}}</div>
                                     </div>
                                     <p style="margin:0 0 12px;font-size:14px;line-height:22px;color:#4b5968;">El código vence en <strong>{{minutos}} minutos</strong> y solo puede utilizarse una vez.</p>
                                     <p style="margin:0;font-size:14px;line-height:22px;color:#4b5968;">Por seguridad, no comparta este código con nadie. Si no solicitó el cambio, ignore este mensaje; su clave actual seguirá siendo válida.</p>

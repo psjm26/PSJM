@@ -15,6 +15,7 @@ import reactor.test.StepVerifier;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,7 +25,8 @@ class PasswordResetServiceTest {
     private final WebClient supabaseWebClient = mock(WebClient.class);
     private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
     private final PasswordResetService service =
-            new PasswordResetService(supabaseWebClient, passwordEncoder, "", "", "Parroquia San Juan Macías");
+            new PasswordResetService(
+                    supabaseWebClient, passwordEncoder, "", "", "Parroquia San Juan Macías");
 
     @Test
     void solicitarRecuperacionRechazaIdentificadorVacioSinConsultarServicios() {
@@ -52,13 +54,16 @@ class PasswordResetServiceTest {
 
     @Test
     void construirHtmlCorreoPreservaPorcentajesCssYReemplazaDatosDelCodigo() {
-        String html = PasswordResetService.construirHtmlCorreo("usuario-demo", "01234567", 10);
+        String html = PasswordResetService.construirHtmlCorreo(
+                "usuario-demo", "01234567", 10);
 
         assertTrue(html.contains("width=\"100%\""));
         assertTrue(html.contains("src=\"cid:LogoSJM.png\""));
         assertTrue(html.contains("src=\"cid:LogoMarcaAgua.png\""));
         assertTrue(html.contains("max-height:0;overflow:visible"));
         assertTrue(html.contains("Su usuario es: <strong style=\"color:#17324d;\">usuario-demo</strong>"));
+        assertFalse(html.contains("Continuar recuperación"));
+        assertFalse(html.contains("FRONTEND_LOGIN_URL"));
         assertTrue(html.contains("01234567"));
         assertTrue(html.contains("10 minutos"));
         assertFalse(html.contains("{{usuario}}"));
@@ -68,7 +73,8 @@ class PasswordResetServiceTest {
 
     @Test
     void construirHtmlCorreoEscapaElUsuarioAntesDeInsertarloEnElHtml() {
-        String html = PasswordResetService.construirHtmlCorreo("<admin&>", "01234567", 10);
+        String html = PasswordResetService.construirHtmlCorreo(
+                "<admin&>", "01234567", 10);
 
         assertTrue(html.contains("&lt;admin&amp;&gt;"));
         assertFalse(html.contains("<admin&>"));

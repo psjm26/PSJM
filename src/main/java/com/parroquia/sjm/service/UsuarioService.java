@@ -76,10 +76,34 @@ public class UsuarioService {
      * Realiza login de usuario
      */
     public Mono<Map<String, Object>> login(String usuario, String clave) {
+        String identificador = usuario == null ? "" : usuario.trim();
+        if (identificador.isBlank()) {
+            Map<String, Object> errorResult = new HashMap<>();
+            errorResult.put("ok", false);
+            errorResult.put("message", "Usuario o correo y contraseña son obligatorios");
+            return Mono.just(errorResult);
+        }
+
+        String identificadorSupabase = identificador
+                .replace(",", "")
+                .replace("(", "")
+                .replace(")", "")
+                .replace("\"", "");
+        if (identificadorSupabase.isBlank()) {
+            Map<String, Object> errorResult = new HashMap<>();
+            errorResult.put("ok", false);
+            errorResult.put("message", "Usuario o contraseña incorrectos");
+            return Mono.just(errorResult);
+        }
+
+        String correoNormalizado = identificadorSupabase.toLowerCase(java.util.Locale.ROOT);
+        String filtroOr = "(usuario.eq." + identificadorSupabase
+                + ",correo.eq." + correoNormalizado + ")";
+
         return supabaseWebClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .path("/rest/v1/usuarios")
-                        .queryParam("usuario", "eq." + usuario)
+                        .queryParam("or", filtroOr)
                         .build())
                 .retrieve()
                 .bodyToFlux(Map.class)
@@ -118,7 +142,7 @@ public class UsuarioService {
                     // Login exitoso
                     Map<String, Object> usuarioInfo = new java.util.HashMap<>();
                     usuarioInfo.put("id", usuarioData.getOrDefault("id", ""));
-                    usuarioInfo.put("usuario", usuario);
+                    usuarioInfo.put("usuario", usuarioData.getOrDefault("usuario", ""));
                     usuarioInfo.put("nombres", usuarioData.getOrDefault("nombres", ""));
                     usuarioInfo.put("apellidos", usuarioData.getOrDefault("apellidos", ""));
                     usuarioInfo.put("cargo", usuarioData.getOrDefault("cargo", ""));

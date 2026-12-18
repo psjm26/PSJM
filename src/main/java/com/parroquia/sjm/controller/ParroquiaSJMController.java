@@ -74,7 +74,7 @@ public class ParroquiaSJMController {
 
     /**
      * Login de usuario
-     * Body: { "usuario": "...", "clave": "..." }
+     * Body: { "usuario": "usuario o correo", "clave": "..." }
      */
     @PostMapping("/usuarios/login")
     public Mono<Map<String, Object>> login(@RequestBody Map<String, Object> credentials) {
