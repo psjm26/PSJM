@@ -344,16 +344,21 @@ public class PasswordResetService {
                                 </td>
                               </tr>
                               <tr>
-                                <td background="cid:LogoMarcaAgua.png" style="padding:32px 30px 28px;background-color:#ffffff;background-image:url('cid:LogoMarcaAgua.png');background-position:center center;background-repeat:no-repeat;background-size:320px auto;">
-                                  <h1 style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:600;color:#17324d;">Restablecimiento de clave</h1>
-                                  <p style="margin:0 0 22px;font-size:15px;line-height:24px;color:#4b5968;">Recibimos una solicitud para restablecer la clave de su cuenta. Ingrese este código en la aplicación:</p>
-                                  <p style="margin:0 0 18px;font-size:15px;line-height:22px;color:#4b5968;">Su usuario es: <strong style="color:#17324d;">{{usuario}}</strong></p>
-                                  <div style="margin:0 0 22px;padding:18px 12px;text-align:center;background-color:#f7f8fa;border:1px solid #e4e8ec;border-radius:8px;">
-                                    <div style="font-size:12px;line-height:18px;letter-spacing:1.5px;text-transform:uppercase;color:#697887;">Código de recuperación</div>
-                                    <div style="margin-top:6px;font-size:32px;line-height:40px;font-weight:bold;letter-spacing:8px;color:#17324d;">{{codigo}}</div>
+                                <td style="padding:32px 30px 28px;background-color:#ffffff;">
+                                  <div style="max-height:0;overflow:visible;text-align:center;">
+                                    <img src="cid:LogoMarcaAgua.png" width="320" alt="" style="display:block;width:320px;max-width:100%;height:auto;margin:16px auto 0;border:0;">
                                   </div>
-                                  <p style="margin:0 0 12px;font-size:14px;line-height:22px;color:#4b5968;">El código vence en <strong>{{minutos}} minutos</strong> y solo puede utilizarse una vez.</p>
-                                  <p style="margin:0;font-size:14px;line-height:22px;color:#4b5968;">Por seguridad, no comparta este código con nadie. Si no solicitó el cambio, ignore este mensaje; su clave actual seguirá siendo válida.</p>
+                                  <div style="opacity:0.999;">
+                                    <h1 style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:600;color:#17324d;">Restablecimiento de clave</h1>
+                                    <p style="margin:0 0 22px;font-size:15px;line-height:24px;color:#4b5968;">Recibimos una solicitud para restablecer la clave de su cuenta. Ingrese este código en la aplicación:</p>
+                                    <p style="margin:0 0 18px;font-size:15px;line-height:22px;color:#4b5968;">Su usuario es: <strong style="color:#17324d;">{{usuario}}</strong></p>
+                                    <div style="margin:0 0 22px;padding:18px 12px;text-align:center;background-color:#f7f8fa;border:1px solid #e4e8ec;border-radius:8px;">
+                                      <div style="font-size:12px;line-height:18px;letter-spacing:1.5px;text-transform:uppercase;color:#697887;">Código de recuperación</div>
+                                      <div style="margin-top:6px;font-size:32px;line-height:40px;font-weight:bold;letter-spacing:8px;color:#17324d;">{{codigo}}</div>
+                                    </div>
+                                    <p style="margin:0 0 12px;font-size:14px;line-height:22px;color:#4b5968;">El código vence en <strong>{{minutos}} minutos</strong> y solo puede utilizarse una vez.</p>
+                                    <p style="margin:0;font-size:14px;line-height:22px;color:#4b5968;">Por seguridad, no comparta este código con nadie. Si no solicitó el cambio, ignore este mensaje; su clave actual seguirá siendo válida.</p>
+                                  </div>
                                 </td>
                               </tr>
                               <tr>

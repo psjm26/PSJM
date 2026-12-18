@@ -56,7 +56,8 @@ class PasswordResetServiceTest {
 
         assertTrue(html.contains("width=\"100%\""));
         assertTrue(html.contains("src=\"cid:LogoSJM.png\""));
-        assertTrue(html.contains("background=\"cid:LogoMarcaAgua.png\""));
+        assertTrue(html.contains("src=\"cid:LogoMarcaAgua.png\""));
+        assertTrue(html.contains("max-height:0;overflow:visible"));
         assertTrue(html.contains("Su usuario es: <strong style=\"color:#17324d;\">usuario-demo</strong>"));
         assertTrue(html.contains("01234567"));
         assertTrue(html.contains("10 minutos"));
